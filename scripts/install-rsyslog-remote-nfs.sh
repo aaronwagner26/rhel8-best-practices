@@ -23,7 +23,7 @@ set -Eeuo pipefail
 IFS=$'\n\t'
 umask 077
 
-readonly LOG_DIR='/var/log/splunk/splunk_syslog'
+readonly LOG_DIR='/var/log/splunk/splunk_syslog/host'
 readonly REMOTE_CONF='/etc/rsyslog-remote.conf'
 readonly REMOTE_UNIT='/etc/systemd/system/rsyslog-remote.service'
 readonly OLD_RECEIVER='/etc/rsyslog.d/splunk_syslog.conf'
@@ -217,7 +217,7 @@ $PrivDropToUser splunk
 module(load="imudp")
 
 template(name="RemoteLogPath" type="list") {
-    constant(value="/var/log/splunk/splunk_syslog/")
+    constant(value="/var/log/splunk/splunk_syslog/host/")
     property(name="hostname" securePath="replace")
     constant(value="-")
     property(name="fromhost-ip" securePath="replace")
@@ -243,7 +243,7 @@ cat > "$TEMP_DIR/rsyslog-remote.service" <<'UNIT'
 Description=RHEL 8 dedicated UDP syslog receiver to NetApp for Splunk
 Wants=network-online.target
 After=network-online.target
-RequiresMountsFor=/var/log/splunk/splunk_syslog
+RequiresMountsFor=/var/log/splunk/splunk_syslog/host
 
 [Service]
 Type=simple
