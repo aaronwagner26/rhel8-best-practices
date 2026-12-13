@@ -118,6 +118,12 @@ for arg in "$@"; do
     esac
 done
 
+# runuser preserves the caller's cwd; when executed from /root (or another
+# restricted directory), 'runuser ... find' can report "failed to restore
+# initial working directory: Permission denied" even with valid NFS access.
+# A public working directory fixes it without changing any file permissions.
+cd /
+
 [[ "$EUID" -eq 0 ]] || die 'Run as root (sudo).'
 # shellcheck source=/dev/null
 source /etc/os-release
