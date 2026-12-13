@@ -84,7 +84,7 @@ rollback() {
             cp -p -- "$BACKUP_DIR/splunk_syslog.conf" "$OLD_RECEIVER" || warn "Could not restore original receiver config"
             restorecon -F "$OLD_RECEIVER" >/dev/null 2>&1 || true
         fi
-        if [[ -n "$ARCHIVE_DIR" && -d "$ARCHIVE_DIR" ]]; then
+        if [[ -n "$ARCHIVE_DIR" ]] && runuser -u splunk -g splunk -- test -d "$ARCHIVE_DIR"; then
             warn "Previously non-writable log files were preserved at $ARCHIVE_DIR"
             warn "They are NOT deleted or overwritten during rollback. Review and restore if needed."
         fi
@@ -174,12 +174,13 @@ if [[ -n "$LISTENERS" ]]; then
     done
 fi
 
-# Detect old logs that the splunk user could not append to. No deletion ever.
+# Detect old logs as the NFS-writable splunk identity, not root (squashed).
+# No deletion ever.
 while IFS= read -r -d '' candidate; do
     if ! runuser -u splunk -g splunk -- test -w "$candidate"; then
         CONFLICTING_FILES+=("$candidate")
     fi
-done < <(find "$LOG_DIR" -maxdepth 1 -type f -name '*.log' -print0)
+done < <(runuser -u splunk -g splunk -- find "$LOG_DIR" -maxdepth 1 -type f -name '*.log' -print0)
 if [[ "${#CONFLICTING_FILES[@]}" -gt 0 && "$ARCHIVE_CONFLICTING" != 1 ]]; then
     warn "${#CONFLICTING_FILES[@]} existing *.log file(s) cannot be appended by splunk. Example: ${CONFLICTING_FILES[0]}"
     die 'Preserve/migrate their ownership on NetApp, or rerun with --archive-conflicting-logs to move them into a dated subdirectory without deleting content.'
@@ -323,6 +324,8 @@ LISTENERS="$(ss -H -lunp '( sport = :514 )' 2>/dev/null || true)"
 # that the received hostname or fromhost-ip produces one fixed filename.
 # UDP delivery and log writes are asynchronous: inspect recently updated
 # per-host log files for this unique message marker.
+# IMPORTANT: NFS file scans, reads, and stats MUST run as splunk. NetApp
+# root squashing can prevent root from reading splunk-owned 0600 files.
 TEST_MARKER="RSYSLOG_REMOTE_DEPLOY_TEST_${STAMP}"
 logger -d -n 127.0.0.1 -P 514 -t rsyslog-remote-test "$TEST_MARKER"
 TEST_PASSED=0
@@ -331,12 +334,12 @@ for i in {1..10}; do
     while IFS= read -r -d '' item; do
         # Read only the end of each recently modified log. This is bounded
         # for large NFS logs, and the marker should be in the latest records.
-        if tail -c 262144 -- "$item" 2>/dev/null | grep -F -- "$TEST_MARKER" >/dev/null; then
+        if runuser -u splunk -g splunk -- tail -c 262144 -- "$item" 2>/dev/null | grep -F -- "$TEST_MARKER" >/dev/null; then
             TEST_PASSED=1
             TEST_FILE="$item"
             break
         fi
-    done < <(find "$LOG_DIR" -maxdepth 1 -type f -name '*.log' -mmin -5 -print0)
+    done < <(runuser -u splunk -g splunk -- find "$LOG_DIR" -maxdepth 1 -type f -name '*.log' -mmin -5 -print0)
     [[ "$TEST_PASSED" == 1 ]] && break
     sleep 1
 done
@@ -358,12 +361,12 @@ if [[ "$TEST_PASSED" != 1 ]]; then
             printf 'ausearch unavailable\n'
         fi
         printf '\n--- Recent NFS log files ---\n'
-        find "$LOG_DIR" -maxdepth 1 -type f -name '*.log' -mmin -5 -printf '%u:%g %m %p\n' || true
+        runuser -u splunk -g splunk -- find "$LOG_DIR" -maxdepth 1 -type f -name '*.log' -mmin -5 -printf '%u:%g %m %p\n' || true
     } 2>&1 | tee "$BACKUP_DIR/udp-test-diagnostics.txt" >&2 || true
     die "End-to-end UDP test failed. Diagnostics saved: $BACKUP_DIR/udp-test-diagnostics.txt (the installer will roll back)."
 fi
-[[ "$(stat -c '%u:%g' "$TEST_FILE")" == "$SPLUNK_UID:$SPLUNK_GID" ]] || die "Test file has unexpected UID:GID: $TEST_FILE"
-[[ "$(stat -c '%a' "$TEST_FILE")" == 600 ]] || die "Test file mode is not 0600: $TEST_FILE"
+[[ "$(runuser -u splunk -g splunk -- stat -c '%u:%g' "$TEST_FILE")" == "$SPLUNK_UID:$SPLUNK_GID" ]] || die "Test file has unexpected UID:GID: $TEST_FILE"
+[[ "$(runuser -u splunk -g splunk -- stat -c '%a' "$TEST_FILE")" == 600 ]] || die "Test file mode is not 0600: $TEST_FILE"
 
 COMPLETED=1
 msg 'SUCCESS: main rsyslog remains root; UDP receiver runs splunk:splunk.'
