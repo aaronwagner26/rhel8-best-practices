@@ -2,6 +2,8 @@
 
 This is an **optional two-instance deployment** for a Splunk Enterprise indexer where the ordinary RHEL `rsyslog.service` needs root privileges to access `/var/log/secure` and journald, while a NetApp NFS mount root-squashes files created by root.
 
+**The installed receiver configuration is `/etc/rsyslog-remote.conf`. If you already corrected its path manually, the GitHub update does not change your running system.**
+
 **Single installer:** [`scripts/install-rsyslog-remote-nfs.sh`](../scripts/install-rsyslog-remote-nfs.sh). It contains both the receiver configuration and the systemd unit; it doesn't require template files.
 
 ## What it sets up
@@ -11,13 +13,13 @@ This is an **optional two-instance deployment** for a Splunk Enterprise indexer 
 - Receiver configuration: `/etc/rsyslog-remote.conf` (no journal input).
 - Systemd unit: `/etc/systemd/system/rsyslog-remote.service`.
 - Existing legacy receiver `/etc/rsyslog.d/splunk_syslog.conf` is backed up and removed from the main instance's include directory to avoid a second listener.
-- Incoming log files: `/var/log/splunk/splunk_syslog/<sanitized-hostname>-<source-IP>.log` using mode `0600`, created as `splunk:splunk`.
+- Incoming log files: `/var/log/splunk/splunk_syslog/host/<sanitized-hostname>-<source-IP>.log` using mode `0600`, created as `splunk:splunk`.
 - Checks RHEL, service identities, port ownership, NFS mount, UID mapping, file ownership, rsyslog syntax and actual UDP-to-NFS event delivery.
 - On activation failure, attempts to restore original configurations and restart the main service. Before deployment, it also backs up configuration files to `/var/backups/rsyslog-remote/<timestamp>/`.
 
 ## Prerequisites
 
-- RHEL 8.x (intended for RHEL 8.10), `rsyslog`, `splunk` user/group, sudo/root and an existing NFS-mounted `/var/log/splunk/splunk_syslog` directory.
+- RHEL 8.x (intended for RHEL 8.10), `rsyslog`, `splunk` user/group, sudo/root and an existing NFS-mounted `/var/log/splunk/splunk_syslog/host` directory.
 - NetApp allows the `splunk` UID/GID to create files there. **Do not disable root squashing.**
 - The existing main rsyslog service must already run as `root` and be healthy. Remove prior global `$PrivDropToUser splunk` and `$PrivDropToGroup splunk` from the main configuration.
 - SELinux must permit the receiver's `syslogd_t` process to create files under the NFS `nfs_t` context. The installer intentionally **does not install or broaden SELinux policy**. Review previously approved local policy if an AVC denial occurs.
@@ -48,7 +50,7 @@ The script restarts the main `rsyslog.service` and enables/starts `rsyslog-remot
 systemctl status rsyslog rsyslog-remote --no-pager
 ps -C rsyslogd -o user,group,label,args
 sudo ss -lunp | grep ':514'
-sudo ls -l /var/log/splunk/splunk_syslog
+sudo ls -l /var/log/splunk/splunk_syslog/host
 sudo journalctl -u rsyslog-remote -n 50 --no-pager
 ```
 
