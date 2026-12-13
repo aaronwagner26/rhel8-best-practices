@@ -319,25 +319,49 @@ REMOTE_PID="$(systemctl show -p MainPID --value "$REMOTE_SERVICE")"
 LISTENERS="$(ss -H -lunp '( sport = :514 )' 2>/dev/null || true)"
 [[ "$LISTENERS" == *"pid=$REMOTE_PID,"* ]] || die "UDP 514 is not held by the dedicated receiver PID $REMOTE_PID."
 
-# Test actual end-to-end UDP -> dynamic NFS file creation. Does not touch
-# local or audit service config. The marker is intentionally harmless.
+# Test actual end-to-end UDP -> dynamic NFS file creation. Do not assume
+# that the received hostname or fromhost-ip produces one fixed filename.
+# UDP delivery and log writes are asynchronous: inspect recently updated
+# per-host log files for this unique message marker.
 TEST_MARKER="RSYSLOG_REMOTE_DEPLOY_TEST_${STAMP}"
 logger -d -n 127.0.0.1 -P 514 -t rsyslog-remote-test "$TEST_MARKER"
 TEST_PASSED=0
 TEST_FILE=''
 for i in {1..10}; do
-    for item in "$LOG_DIR/"*'-127.0.0.1.log'; do
-        [[ -f "$item" ]] || continue
-        if grep -Fq -- "$TEST_MARKER" "$item" 2>/dev/null; then
+    while IFS= read -r -d '' item; do
+        # Read only the end of each recently modified log. This is bounded
+        # for large NFS logs, and the marker should be in the latest records.
+        if tail -c 262144 -- "$item" 2>/dev/null | grep -F -- "$TEST_MARKER" >/dev/null; then
             TEST_PASSED=1
             TEST_FILE="$item"
             break
         fi
-    done
+    done < <(find "$LOG_DIR" -maxdepth 1 -type f -name '*.log' -mmin -5 -print0)
     [[ "$TEST_PASSED" == 1 ]] && break
     sleep 1
 done
-[[ "$TEST_PASSED" == 1 ]] || die 'UDP test event not written to NFS. Check AVCs (syslogd_t -> nfs_t), service journal, and NetApp permissions.'
+if [[ "$TEST_PASSED" != 1 ]]; then
+    warn 'UDP message not found in recently modified NFS *.log files. Capturing diagnostics before rollback.'
+    {
+        printf '\n--- Receiver status ---\n'
+        systemctl status "$REMOTE_SERVICE" --no-pager -l || true
+        printf '\n--- Receiver journal ---\n'
+        journalctl -b -u "$REMOTE_SERVICE" -n 50 --no-pager || true
+        printf '\n--- rsyslog processes and SELinux domains ---\n'
+        ps -C rsyslogd -o pid,user,group,label,args || true
+        printf '\n--- UDP 514 listener ---\n'
+        ss -H -lunp '( sport = :514 )' || true
+        printf '\n--- Recent SELinux AVCs ---\n'
+        if command -v ausearch >/dev/null 2>&1; then
+            ausearch -m AVC,USER_AVC -ts recent 2>&1 | tail -35 || true
+        else
+            printf 'ausearch unavailable\n'
+        fi
+        printf '\n--- Recent NFS log files ---\n'
+        find "$LOG_DIR" -maxdepth 1 -type f -name '*.log' -mmin -5 -printf '%u:%g %m %p\n' || true
+    } 2>&1 | tee "$BACKUP_DIR/udp-test-diagnostics.txt" >&2 || true
+    die "End-to-end UDP test failed. Diagnostics saved: $BACKUP_DIR/udp-test-diagnostics.txt (the installer will roll back)."
+fi
 [[ "$(stat -c '%u:%g' "$TEST_FILE")" == "$SPLUNK_UID:$SPLUNK_GID" ]] || die "Test file has unexpected UID:GID: $TEST_FILE"
 [[ "$(stat -c '%a' "$TEST_FILE")" == 600 ]] || die "Test file mode is not 0600: $TEST_FILE"
 
