@@ -1,0 +1,35 @@
+# Sample /etc/logrotate.d/syslog for RHEL 8.
+# Replace the existing block for these logs; preserve other custom blocks.
+# Daily rotation and 30 archives are an example, not a DoD retention mandate.
+# Preserve a longer approved retention requirement.
+# Check inherited settings in /etc/logrotate.conf and avoid duplicate rules.
+
+/var/log/messages
+/var/log/secure
+/var/log/maillog
+/var/log/cron
+/var/log/spooler
+{
+    daily
+    rotate 30
+
+    missingok
+    notifempty
+
+    compress
+    delaycompress
+    dateext
+
+    nocopytruncate
+    create 0600 root root
+
+    sharedscripts
+    postrotate
+        /usr/bin/systemctl -s HUP kill rsyslog.service >/dev/null 2>&1 || true
+    endscript
+}
+
+# Keep application-specific rotation in its existing package-specific file.
+# Keep audit.log under auditd's own rotation controls.
+# Validate without making changes:
+#   sudo logrotate --debug /etc/logrotate.conf

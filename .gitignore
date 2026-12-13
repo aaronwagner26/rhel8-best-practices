@@ -1,0 +1,30 @@
+# Credentials, keys, and certificate files.
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.crt
+*.cer
+.env
+.env.*
+!.env.example
+
+# Machine-specific configuration and private working files.
+local/
+private/
+secrets/
+overrides/
+
+# Logs, editor files, and local runtime artifacts.
+*.log
+*.log.*
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+__pycache__/
+*.py[cod]
+.venv/
