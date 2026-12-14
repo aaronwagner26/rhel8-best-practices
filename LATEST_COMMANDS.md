@@ -1,17 +1,19 @@
 # Latest commands
 
-## 1. Splunk — identify the active license group
+## 1. Splunk — check the actual license stack capacity
 
-```spl
-| rest /services/licenser/groups count=0
-| table title is_active stack_ids
-| sort - is_active
+```bash
+sudo /opt/splunk/bin/splunk list licenser-stacks
 ```
 
-## 2. Splunk — identify the license stack or pool that issued warnings
+## 2. Splunk — list license pool quotas and allocations
 
-```spl
-| rest /services/licenser/messages count=0
-| table create_time severity category stack_id pool_id description
-| sort - create_time
+```bash
+sudo /opt/splunk/bin/splunk list licenser-pools
+```
+
+## 3. Splunk — identify assigned license peers
+
+```bash
+sudo /opt/splunk/bin/splunk list licenser-peers
 ```
