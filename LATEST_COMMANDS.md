@@ -1,13 +1,13 @@
 # Latest commands
 
-## 1. Show the matching "findings" line and 10 lines after it
+## 1. Show only lines that begin with a literal opening square bracket `[`
 
 ```bash
-grep -n -A 10 '^findings' /path/to/file
+grep '^\[' /path/to/file
 ```
 
-## 2. Include two lines before each match as well
+## 2. Allow indentation before the opening square bracket
 
 ```bash
-grep -n -B 2 -A 10 '^findings' /path/to/file
+grep -E '^[[:space:]]*\[' /path/to/file
 ```
