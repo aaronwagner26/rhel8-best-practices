@@ -1,21 +1,19 @@
 # Latest commands
 
-## 1. Extract a TAR archive in the background across SSH disconnects
+## 1. Show only lines beginning with a specified text or pattern
 
 ```bash
-nohup tar -xf /path/to/archive.tar -C /REPO > "$HOME/tar-extract.log" 2>&1 < /dev/null &
-disown
+grep '^PATTERN' /path/to/file
 ```
 
-## 2. More robust on RHEL 8 — run extraction as a systemd service
+## 2. Example — lines starting with "RHEL"
 
 ```bash
-sudo systemd-run --unit=repo-tar-extract /usr/bin/tar -xf /path/to/archive.tar -C /REPO
+grep '^RHEL' /path/to/file
 ```
 
-## 3. Check the systemd extraction job after reconnecting
+## 3. Allow leading whitespace before the pattern
 
 ```bash
-sudo systemctl status repo-tar-extract.service
-sudo journalctl -u repo-tar-extract.service --no-pager
+grep -E '^[[:space:]]*PATTERN' /path/to/file
 ```
