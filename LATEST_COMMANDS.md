@@ -1,13 +1,15 @@
 # Latest commands
 
-## 1. Show license stack capacity (look for `quota`)
+## 1. Splunk Web — show installed license status and stack assignment
 
-```bash
-sudo /opt/splunk/bin/splunk list licenser-stacks
+```spl
+| rest /services/licenser/licenses count=0
+| eval GiB=round(quota/1073741824,2)
+| table title status group_id stack_id GiB expiration_time
 ```
 
-## 2. Show pool allocation and its stack (look for `quota`, `stack_id`, `used_bytes`, and `peers`)
+## 2. RHEL terminal — alternative license details check
 
 ```bash
-sudo /opt/splunk/bin/splunk list licenser-pools
+sudo /opt/splunk/bin/splunk list licenses
 ```
