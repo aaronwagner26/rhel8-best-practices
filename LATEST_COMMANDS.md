@@ -1,18 +1,29 @@
 # Latest commands
 
-## 1. Inspect Security Center policy-related table definitions (read-only)
+## 1. Identify a downloaded Security Center RPM without installing it
 
-**Context:** Security Center 6.1.1 to 6.5.1 upgrade on RHEL 8.10 failed during `migration/6.3.0 PopulatePolicyTemplatePlugins` with `Policy Template #18 does not exist` (code `147`).
-
-Run on the Security Center server:
+Replace `/path/to/package.rpm` with the actual path to the downloaded RPM. If the distribution download is an archive, use the RPM extracted from that archive.
 
 ```bash
-sudo /opt/sc/support/bin/sqlite3 -readonly /opt/sc/application.db \
-"SELECT name, sql
- FROM sqlite_master
- WHERE type='table' AND name LIKE '%policy%';"
+rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE}.%{ARCH}\n' "/path/to/package.rpm"
 ```
 
-The `-readonly` option opens the database in read-only mode. This query displays policy-related table names and definitions without changing records. It does not yet check whether template 18 exists.
+This queries the RPM's package metadata. It does not install the package or change the installed Security Center version.
 
-**Next step:** Return the output so the next check can use the actual table and column names. Also confirm whether a snapshot or full backup exists from before the upgrade.
+For the Security Center 6.4.5 intermediate upgrade on RHEL 8, the expected package identity is:
+
+```text
+SecurityCenter 6.4.5-el8.x86_64
+```
+
+Tenable lists the full installer as `SecurityCenter-6.4.5-el8.x86_64.rpm`. A patch intended for an existing 6.4.5 installation is not the full 6.4.5 installer.
+
+**Next step:** Return the actual package identity or the full package title/filename from the download listing. A distribution catalog number alone has not been verified against the Tenable release.
+
+Identifying the correct RPM does not resolve the earlier failed migration. Recover to a consistent installation before attempting the intermediate upgrade.
+
+### References
+
+- [Tenable Security Center downloads](https://www.tenable.com/downloads/security-center)
+- [RPM query documentation](https://rpm.org/docs/latest/man/rpm.8)
+- [RPM query format documentation](https://rpm.org/docs/latest/man/rpm-queryformat.7.html)
