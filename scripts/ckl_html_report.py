@@ -488,6 +488,28 @@ select{font:inherit;border:1px solid var(--line);background:var(--white);color:v
 .history-table .catcol{min-width:64px;white-space:nowrap}.history-note{padding:12px 18px;font-size:11px;color:var(--muted);background:var(--soft)}
 @media(max-width:1100px){.change-stats{grid-template-columns:repeat(2,1fr)}.change-stat:nth-child(2){border:0}.change-stat:nth-child(-n+2){border-bottom:1px solid var(--line)}}
 @media(max-width:730px){.history-inner{padding:15px}.change-stats{grid-template-columns:repeat(2,1fr)}.mode-tabs{padding:0 13px}.compare-chooser select{min-width:120px}}
+
+/* Compact asset counts and hover / click host details */
+.assetcol{min-width:126px;width:126px;white-space:nowrap;text-align:center!important}
+.aggregate-help{padding:0 18px 13px;font-size:11px}
+.assetcount{display:inline-flex;align-items:center;gap:7px;border-radius:7px;padding:5px 9px;border:1px solid var(--line);color:var(--accent);background:var(--white);font-weight:800;font-variant-numeric:tabular-nums;font-size:12px;white-space:nowrap}
+.assetcount:hover,.assetcount:focus-visible,.assetcount.is-open{background:var(--accentbg);border-color:var(--accent);outline:none}
+.assetcount svg{width:13px;height:13px;stroke:currentColor;stroke-width:2;fill:none}
+.asset-popover{position:fixed;z-index:1000;max-width:calc(100vw - 20px);width:306px;background:var(--white);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(20,36,60,.20);padding:0;overflow:hidden}
+.asset-popover[hidden]{display:none!important}
+.pop-header{padding:14px 16px 12px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;justify-content:space-between;gap:10px;background:var(--soft)}
+.pop-kicker{color:var(--muted);text-transform:uppercase;letter-spacing:.09em;font-weight:800;font-size:10px}
+.pop-title{font-size:15px;font-weight:790;margin-top:3px}
+.pop-close{padding:3px 6px;background:transparent;border:0;color:var(--muted);font-size:19px;line-height:1.2;border-radius:5px}
+.pop-close:hover{background:var(--accentbg);color:var(--ink)}
+.pop-list{list-style:none;margin:0;padding:7px 14px 9px;max-height:min(285px,50vh);overflow-y:auto}
+.pop-list li{padding:9px 2px;display:flex;gap:11px;align-items:center;border-bottom:1px solid var(--line)}
+.pop-list li:last-child{border:0}
+.pop-avatar{width:32px;height:32px;flex:0 0 32px;border-radius:9px;color:var(--accent);background:var(--accentbg);display:grid;place-items:center;font-size:12px;font-weight:850}
+.pop-assetname{font-weight:710;font-size:12px;line-height:1.15;overflow-wrap:anywhere}
+.pop-assetip{font-family:ui-monospace,Consolas,monospace;color:var(--muted);font-size:11px;margin-top:3px}
+.pop-foot{padding:10px 15px;font-size:10.5px;color:var(--muted);background:var(--soft);border-top:1px solid var(--line)}
+@media(max-width:730px){.assetcol{min-width:103px;width:103px}.assetcount{padding:4px 6px}.pop-list{max-height:220px}}
 </style></head><body>
 <div class="shell">
 <header><div class="overline">Security compliance / Checklist review</div>
@@ -516,8 +538,9 @@ select{font:inherit;border:1px solid var(--line);background:var(--white);color:v
  <div id="currentView">
  <nav class="tabs" id="benchtabs" aria-label="STIG benchmarks"></nav>
  <div class="toolbar"><strong>Open findings</strong><span class="muted" id="showing"></span></div>
+ <div class="aggregate-help muted" id="aggregateHelp" hidden>Each row represents a unique V-ID within its benchmark. Hover or click an asset count to see exactly which hosts have it open.</div>
  <div class="filters"><input class="rulefilter" type="search" id="rulefilter" placeholder="Search V-ID or rule description" aria-label="Search findings"><div class="catfilters" id="catfilters"></div></div>
- <div class="tablescroll"><table aria-label="Selected host open findings"><thead><tr><th class="idcol">STIG ID</th><th>Rule description</th><th class="hostcol" id="hostColumnHead" hidden>Host / IP</th><th class="benchcol">Benchmark</th></tr></thead><tbody id="findingrows"></tbody></table></div>
+ <div class="tablescroll"><table aria-label="Selected host open findings"><thead><tr><th class="idcol">STIG ID</th><th>Rule description</th><th class="assetcol" id="assetsHead" hidden>Affected assets</th><th class="benchcol">Benchmark</th></tr></thead><tbody id="findingrows"></tbody></table></div>
  <div class="detailfoot" id="detailfoot"></div>
  </div>
  <div id="historyView" hidden>
@@ -555,6 +578,12 @@ select{font:inherit;border:1px solid var(--line);background:var(--white);color:v
 <section class="auditpanel" id="auditpanel" hidden><h3>Selected checklist files</h3><ul id="selectedfiles"></ul><h3>Excluded duplicates</h3><ul id="excludedfiles"></ul><h3>Warnings</h3><ul id="warnings"></ul></section>
 <footer>Offline report generated from CKL files. Source checklists were not modified. No external requests or libraries.</footer>
 </div>
+<aside id="assetPopover" class="asset-popover" role="dialog" aria-label="Affected assets" hidden>
+ <div class="pop-header"><div><div class="pop-kicker" id="popKicker">STIG ID</div><div class="pop-title" id="popTitle">Affected assets</div></div>
+ <button type="button" id="popClose" class="pop-close" aria-label="Close asset list">×</button></div>
+ <ul class="pop-list" id="popList"></ul>
+ <div class="pop-foot">Unique hosts from the selected current CKL for each benchmark. Older checklists do not add duplicate assets.</div>
+</aside>
 <script type="application/json" id="report-data">__PAYLOAD__</script>
 <script>
 (function(){
@@ -578,7 +607,8 @@ function items(host,bench){
   if(bench!=='all'&&b.key!==bench)return;
   b.findings.forEach(function(f){
    result.push({cat:f.cat,id:f.id,title:f.title,short:b.short,
-                host:host.host,hostname:host.hostname||host.host});
+                scope_key:b.scope_key,host:host.host,ip:host.ip||host.host,
+                hostname:host.hostname||host.host});
   });
  });
  return result;
@@ -673,29 +703,125 @@ function renderCats(){
    bar.appendChild(btn);
  });
 }
+function groupOpenFindings(rows){
+ // Group within benchmark identity + V-ID; count each host once per rule.
+ var grouped=new Map();
+ rows.forEach(function(f){
+  var key=String(f.scope_key||f.short).toLowerCase()+'\u0000'+String(f.id).trim().toUpperCase();
+  var group=grouped.get(key);
+  if(!group){
+   group={id:f.id,title:f.title,short:f.short,cat:f.cat,
+          assets:new Map(),severities:new Set(),scope_key:f.scope_key};
+   grouped.set(key,group);
+  }
+  var hostKey=String(f.host).trim().toLowerCase();
+  group.assets.set(hostKey,{name:f.hostname||f.host,ip:f.ip||f.host,cat:f.cat});
+  group.severities.add(f.cat);
+  // If local severity overrides differ, show the highest CAT level.
+  if(cats.indexOf(f.cat)<cats.indexOf(group.cat))group.cat=f.cat;
+ });
+ return [...grouped.values()].map(function(g){
+  return {id:g.id,title:g.title,short:g.short,cat:g.cat,
+          mixedSeverity:g.severities.size>1,
+          assets:[...g.assets.values()].sort(function(a,b){
+           return a.name.localeCompare(b.name)||a.ip.localeCompare(b.ip);
+          })};
+ }).sort(function(a,b){return a.id.localeCompare(b.id,undefined,{numeric:true});});
+}
+let popupTimer=null,popupPinned=false,popupAnchor=null;
+function clearPopupTimer(){if(popupTimer!==null){clearTimeout(popupTimer);popupTimer=null;}}
+function closeAssetPopup(){
+ clearPopupTimer();popupPinned=false;
+ if(popupAnchor){
+  popupAnchor.setAttribute('aria-expanded','false');
+  popupAnchor.classList.remove('is-open');popupAnchor=null;
+ }
+ byid('assetPopover').hidden=true;
+}
+function schedulePopupClose(){
+ clearPopupTimer();
+ if(!popupPinned)popupTimer=setTimeout(closeAssetPopup,160);
+}
+function positionAssetPopup(){
+ var pop=byid('assetPopover');
+ if(pop.hidden||!popupAnchor||!popupAnchor.isConnected)return;
+ var r=popupAnchor.getBoundingClientRect(),width=pop.offsetWidth||306,height=pop.offsetHeight||220;
+ var vw=document.documentElement.clientWidth||window.innerWidth;
+ var vh=window.innerHeight;
+ var x=Math.max(10,Math.min(vw-width-12,r.left+r.width/2-width/2));
+ var below=r.bottom+12,y=below+height>vh-12?Math.max(10,r.top-height-12):below;
+ pop.style.left=x+'px';pop.style.top=y+'px';
+}
+function showAssetPopup(anchor,record,pin){
+ clearPopupTimer();
+ if(popupAnchor&&popupAnchor!==anchor){
+  popupAnchor.classList.remove('is-open');
+  popupAnchor.setAttribute('aria-expanded','false');
+ }
+ popupAnchor=anchor;popupPinned=!!pin;
+ anchor.classList.add('is-open');anchor.setAttribute('aria-expanded','true');
+ byid('popKicker').textContent=record.id+' · '+record.short;
+ byid('popTitle').textContent=record.assets.length+' affected '+(record.assets.length===1?'asset':'assets');
+ var list=byid('popList');list.replaceChildren();
+ record.assets.forEach(function(asset){
+  var li=node('li','');
+  var initials=node('span','pop-avatar',asset.name.slice(0,2).toUpperCase());
+  var body=node('div','');
+  body.appendChild(node('div','pop-assetname',asset.name));
+  body.appendChild(node('div','pop-assetip',asset.ip+(record.mixedSeverity?' · '+asset.cat:'')));
+  li.appendChild(initials);li.appendChild(body);list.appendChild(li);
+ });
+ byid('assetPopover').hidden=false;positionAssetPopup();
+}
+function assetButton(record){
+ var btn=node('button','assetcount');btn.type='button';
+ btn.setAttribute('aria-label',record.assets.length+' affected assets for '+record.id+'; hover or click to view hostnames and IPs');
+ btn.setAttribute('aria-haspopup','dialog');btn.setAttribute('aria-expanded','false');
+ btn.appendChild(node('span','',record.assets.length+' '+(record.assets.length===1?'asset':'assets')));
+ var arrow=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ arrow.setAttribute('viewBox','0 0 24 24');arrow.setAttribute('aria-hidden','true');
+ var path=document.createElementNS('http://www.w3.org/2000/svg','path');
+ path.setAttribute('d','m6 9 6 6 6-6');arrow.appendChild(path);btn.appendChild(arrow);
+ btn.addEventListener('mouseenter',function(){showAssetPopup(btn,record,false);});
+ btn.addEventListener('mouseleave',schedulePopupClose);
+ btn.addEventListener('focus',function(){showAssetPopup(btn,record,false);});
+ btn.addEventListener('blur',schedulePopupClose);
+ btn.addEventListener('click',function(e){
+  e.stopPropagation();
+  if(popupAnchor===btn&&popupPinned)closeAssetPopup();
+  else showAssetPopup(btn,record,true);
+ });
+ return btn;
+}
 function renderTable(){
+ closeAssetPopup();
  var body=byid('findingrows');body.replaceChildren();
  var aggregate=selected===-1,chosen=aggregate?scopedHosts():[hosts[selected]],all=[];
  chosen.forEach(function(h){all=all.concat(items(h,aggregate?'all':benchmark));});
+ var records=aggregate?groupOpenFindings(all):all;
  var query=byid('rulefilter').value.toLowerCase().trim();
- var visible=all.filter(function(f){
+ var visible=records.filter(function(f){
+  var assetText=aggregate?f.assets.map(function(a){return a.name+' '+a.ip;}).join(' '):f.host+' '+f.hostname;
   return (severity==='all'||f.cat===severity)&&
-   (f.id+' '+f.title+' '+f.short+' '+f.host+' '+f.hostname).toLowerCase().indexOf(query)!==-1;
+    (f.id+' '+f.title+' '+f.short+' '+assetText).toLowerCase().indexOf(query)!==-1;
  });
- byid('hostColumnHead').hidden=!aggregate;
- byid('showing').textContent=visible.length+' of '+all.length+' findings';
+ byid('assetsHead').hidden=!aggregate;
+ byid('aggregateHelp').hidden=!aggregate;
+ byid('showing').textContent=aggregate?
+  visible.length+' of '+records.length+' benchmark/V-ID entries · '+visible.reduce(function(n,g){return n+g.assets.length;},0)+' host occurrences':
+  visible.length+' of '+records.length+' findings';
  cats.forEach(function(cat){
   var matches=visible.filter(function(f){return f.cat===cat;});
   if(!matches.length)return;
   var heading=node('tr','group'),td=node('td');td.colSpan=aggregate?4:3;
   td.appendChild(node('span','catbadge '+cat.toLowerCase(),cat));
-  td.appendChild(document.createTextNode('  '+matches.length+' open finding'+(matches.length===1?'':'s')));
+  td.appendChild(document.createTextNode('  '+matches.length+' '+(aggregate?'unique open benchmark/V-ID':'open finding')+(matches.length===1?'':'s')));
   heading.appendChild(td);body.appendChild(heading);
   matches.forEach(function(f){
    var row=node('tr');
    row.appendChild(node('td','idcol',f.id));
    row.appendChild(node('td','',f.title));
-   if(aggregate)row.appendChild(node('td','hostcol',f.host));
+   if(aggregate){var cell=node('td','assetcol');cell.appendChild(assetButton(f));row.appendChild(cell);}
    row.appendChild(node('td','benchcol',f.short));
    body.appendChild(row);
   });
@@ -720,14 +846,14 @@ function renderDetails(){
  var benchCount=subset.reduce(function(n,h){return n+matchingBenchmarks(h).length;},0);
  byid('selectionLabel').textContent=aggregate?'Combined scope':'Selected host';
  byid('hosttitle').textContent=name;
- byid('totalopen').textContent=all.length+' open';
+ byid('totalopen').textContent=aggregate?groupOpenFindings(all).length+' unique V-IDs':all.length+' open';
  byid('hostmeta').textContent=aggregate?
    subset.length+' hosts · '+benchCount+' selected checklists':
    (hosts[selected].ip||hosts[selected].host)+' · '+benchCount+' STIG benchmarks';
  renderTabs(aggregate?null:hosts[selected]);renderCats();renderTable();
  if(reportMode==='history')renderHistory();
  byid('detailfoot').textContent=aggregate?
-  'Combined open findings across hosts · Select one host to compare checklist history':
+  'Aggregated by benchmark and STIG ID · Unique affected hosts counted once per row · Select a host to compare history':
   benchCount+' selected checklists for this host · See selection details below';
 }
 function audit(){
