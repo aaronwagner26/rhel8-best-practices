@@ -1,8 +1,8 @@
 # Latest commands
 
-## CKL findings: expandable HTML, terminal summary, and hierarchical YAML
+## CKL findings: current view, historical comparison, terminal and YAML
 
-Use from the directory containing your `.ckl` files. Only findings with status **Open** are included. Requires Python 3 standard library only (no third-party packages, browser on the server, or web server).
+Use from the directory containing your `.ckl` files. **Current totals count only Open findings**, while historical comparisons retain all available statuses. Requires Python 3 standard library only (no third-party packages, browser on the server, or web server).
 
 ### Run (terminal summary plus both report files)
 
@@ -19,8 +19,8 @@ bash /path/to/rhel8-best-practices/scripts/ckl_open_findings_summary.sh
 ### Reports
 
 - **Terminal:** one row per host/IP with aggregate CAT1/CAT2/CAT3 counts and number of selected STIG benchmarks.
-- **`ckl_report.html`:** offline, self-contained HTML dashboard with a single host selector on the left, benchmark tabs across the top, CAT1/CAT2/CAT3 filters, and one table of open V-IDs and short rule descriptions. Includes searching and a separate selected/excluded checklist audit; no nested expandable finding cards.
-- **`ckl_summary.yaml`:** hierarchical machine- and human-readable summary containing host totals, benchmark totals, findings grouped by category, selected source CKL filenames and versions, and excluded duplicates/warnings.
+- **`ckl_report.html`:** offline dashboard with a host selector on the left and two views on the right: **Current findings**, with benchmark tabs, severity filters, and one compact table; and **History & changes**, with a benchmark selector, chronological CKL timeline, two-checklist comparison, change counts, and a V-ID-level difference table. Selected/excluded CKLs remain available in a separate audit section. No nested cards.
+- **`ckl_summary.yaml`:** hierarchical host/benchmark totals, open findings by category, source filenames, **historical snapshot dates/revisions/open counts**, and excluded duplicates/warnings.
 
 **Both `ckl_report.html` and `ckl_summary.yaml` are saved to two locations on every run:** (1) your **current working directory**, alongside the CKL inputs when run there; and (2) **the home directory of UID 1000**, under `ckl-reports/`, for convenient SFTP download. When run as root, report files in **both locations** are set to **UID/GID 1000:1000** and file mode **0600**. The parent directories must be accessible to the SFTP account for it to browse/download the files; saving a second copy in the user's home helps if the CKL directory is root-only. You can override the second output directory and ownership (the current-directory copy is still generated):
 
@@ -41,6 +41,23 @@ python3 /path/to/rhel8-best-practices/scripts/ckl_html_report.py --host 192.0.2.
 # Choose the newest file modified, rather than highest STIG V/R, for duplicates
 python3 /path/to/rhel8-best-practices/scripts/ckl_html_report.py --prefer-mtime
 ```
+
+### Historical comparison
+
+Open the downloaded `ckl_report.html`, choose a host, and switch to **History & changes**:
+
+1. Select a benchmark (RHEL 8, Apache, Firefox, etc.). Only CKLs for that same host and benchmark are compared.
+2. View available snapshots on the timeline, sorted by **file modification time**.
+3. Choose **Compare from** and **Compare to** CKLs. The report compares their V-IDs and uses the explicit status in each file:
+   - **Newly open:** a previously **Not a Finding/Closed** V-ID becomes **Open**.
+   - **Resolved:** an earlier **Open** V-ID is explicitly **Not a Finding/Closed** in the later CKL.
+   - **Still open:** **Open** in both.
+   - **Not comparable:** an Open V-ID missing from either checklist, or a status transition involving **Not Reviewed**, **Not Applicable**, or otherwise ambiguous information.
+4. Filter the change table by change type. Hover a row to see earlier/later raw statuses.
+
+**Cautions:** CKL modification time is only a file timestamp, not a trustworthy assessment/completion date (copying can change it). The report compares the same V-ID across CKLs, and a change in benchmark release can introduce/retire or renumber rules. Disappearing V-IDs are **never** automatically counted as remediated. The chosen **Current findings** CKL still follows the established highest benchmark V/R policy (unless `--prefer-mtime` is used), so it may not be the last snapshot on the chronological timeline.
+
+History is based on the CKL files **currently in the input directory**; removing a file removes that snapshot from the next report. YAML preserves historical totals and sources, not the full per-rule comparison table.
 
 ### Handling multiple checklists
 
