@@ -19,7 +19,7 @@ bash /path/to/rhel8-best-practices/scripts/ckl_open_findings_summary.sh
 ### Reports
 
 - **Terminal:** one row per host/IP with aggregate CAT1/CAT2/CAT3 counts and number of selected STIG benchmarks.
-- **`ckl_report.html`:** offline dashboard with a **Benchmark across all hosts** selector, host list on the left, and two views on the right: **Current findings**, with an **All hosts** aggregate, CAT severity filters, and a single finding table including Host/IP when aggregated; and **History & changes**, with a per-host benchmark selector, CKL timeline, two-checklist comparison, and a V-ID-level difference table. Selected/excluded CKLs remain in a separate audit section. No nested cards.
+- **`ckl_report.html`:** offline dashboard with a **Benchmark across all hosts** selector, host list on the left, and two views on the right: **Current findings**, with an **All hosts** aggregate, CAT severity filters, and a single finding table with an **Affected assets** column when viewing All hosts; hover or click a count to view hostnames and IPs; and **History & changes**, with a per-host benchmark selector, CKL timeline, two-checklist comparison, and a V-ID-level difference table. Selected/excluded CKLs remain in a separate audit section. No nested cards. A **Light mode / Dark mode** toggle works offline and remembers the last choice where browser storage permits.
 - **`ckl_summary.yaml`:** hierarchical host/benchmark totals, open findings by category, source filenames, **historical snapshot dates/revisions/open counts**, and excluded duplicates/warnings.
 
 **Both `ckl_report.html` and `ckl_summary.yaml` are saved to two locations on every run:** (1) your **current working directory**, alongside the CKL inputs when run there; and (2) **the home directory of UID 1000**, under `ckl-reports/`, for convenient SFTP download. When run as root, report files in **both locations** are set to **UID/GID 1000:1000** and file mode **0600**. The parent directories must be accessible to the SFTP account for it to browse/download the files; saving a second copy in the user's home helps if the CKL directory is root-only. You can override the second output directory and ownership (the current-directory copy is still generated):
@@ -46,12 +46,24 @@ python3 /path/to/rhel8-best-practices/scripts/ckl_html_report.py --prefer-mtime
 
 1. Open the locally downloaded `ckl_report.html`.
 2. Use **Benchmark across all hosts** above the summary counts to choose e.g. **Red Hat Enterprise Linux 8**, **Apache**, or **Firefox**.
-3. The top summary, CAT totals, and left-hand host list now cover only hosts with that benchmark. In **Current findings**, the **All hosts** row is selected automatically and displays all matching findings with a **Host / IP** column. In **History & changes**, the selected host stays in focus if it has that benchmark.
+3. The top summary, CAT totals, and left-hand host list now cover only hosts with that benchmark. In **Current findings**, the **All hosts** row is selected automatically and groups open findings by benchmark and V-ID, showing an **Affected assets** count for each group. In **History & changes**, the selected host stays in focus if it has that benchmark.
 4. Choose an individual host in the left panel to drill down; the benchmark filter remains in effect. Choose **All benchmarks** to restore the original view.
 
 The filter matches each checklist's benchmark identity (normally its CKL STIG ID), not the short category label, so unrelated benchmarks aren't combined inadvertently. The original CKLs, terminal summary, and YAML exports still contain **all** benchmarks; filtering is entirely within the HTML report.
 
 The History tab compares CKL snapshots **per individual host and benchmark**. Selecting a benchmark at the top **also filters History**, and the selection stays active when you move to another host. You can also choose the benchmark directly in History; this automatically synchronizes the top-level benchmark filter and left-hand host list. The report does not merge unrelated hosts into one historical timeline.
+
+### Affected assets and dark mode
+
+When **All hosts** is selected under Current findings, every row represents one **open V-ID within a particular STIG benchmark**, rather than one row per host. The **Affected assets** button shows how many *unique hosts* have that finding Open in their selected/current checklist.
+
+- **Hover, click, or focus** the asset-count button to view a scrollable popup with each affected hostname and IP address. Click to pin the popup; click outside or press Escape to dismiss it.
+- The same V-ID from **different benchmarks** stays in separate rows, preventing unrelated rules from being combined. Older duplicate CKLs for a host/benchmark do **not** inflate asset counts.
+- Current findings can still be searched by V-ID, description, hostname, or IP. On a specific host, the table returns to individual findings without the asset-count column.
+- If the category differs across hosts (for example, a local severity override), the grouped row uses the **highest severity**; the popup shows each affected host's individual category.
+- The top summary CAT totals count **all open host-finding occurrences**, while the grouped All hosts table shows **unique benchmark/V-ID entries**. These numbers are intentionally different.
+
+The upper-right **Dark mode / Light mode** toggle changes the entire offline HTML dashboard, including History. The script tries to remember the selection in browser-local storage; some browsers restrict storage for downloaded `file://` pages, so persistence is not guaranteed. No cloud calls, external stylesheets, or JavaScript libraries are used.
 
 ### Historical comparison
 
