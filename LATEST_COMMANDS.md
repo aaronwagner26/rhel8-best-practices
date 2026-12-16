@@ -19,7 +19,7 @@ bash /path/to/rhel8-best-practices/scripts/ckl_open_findings_summary.sh
 ### Reports
 
 - **Terminal:** one row per host/IP with aggregate CAT1/CAT2/CAT3 counts and number of selected STIG benchmarks.
-- **`ckl_report.html`:** offline dashboard with a host selector on the left and two views on the right: **Current findings**, with benchmark tabs, severity filters, and one compact table; and **History & changes**, with a benchmark selector, chronological CKL timeline, two-checklist comparison, change counts, and a V-ID-level difference table. Selected/excluded CKLs remain available in a separate audit section. No nested cards.
+- **`ckl_report.html`:** offline dashboard with a **Benchmark across all hosts** selector, host list on the left, and two views on the right: **Current findings**, with an **All hosts** aggregate, CAT severity filters, and a single finding table including Host/IP when aggregated; and **History & changes**, with a per-host benchmark selector, CKL timeline, two-checklist comparison, and a V-ID-level difference table. Selected/excluded CKLs remain in a separate audit section. No nested cards.
 - **`ckl_summary.yaml`:** hierarchical host/benchmark totals, open findings by category, source filenames, **historical snapshot dates/revisions/open counts**, and excluded duplicates/warnings.
 
 **Both `ckl_report.html` and `ckl_summary.yaml` are saved to two locations on every run:** (1) your **current working directory**, alongside the CKL inputs when run there; and (2) **the home directory of UID 1000**, under `ckl-reports/`, for convenient SFTP download. When run as root, report files in **both locations** are set to **UID/GID 1000:1000** and file mode **0600**. The parent directories must be accessible to the SFTP account for it to browse/download the files; saving a second copy in the user's home helps if the CKL directory is root-only. You can override the second output directory and ownership (the current-directory copy is still generated):
@@ -41,6 +41,17 @@ python3 /path/to/rhel8-best-practices/scripts/ckl_html_report.py --host 192.0.2.
 # Choose the newest file modified, rather than highest STIG V/R, for duplicates
 python3 /path/to/rhel8-best-practices/scripts/ckl_html_report.py --prefer-mtime
 ```
+
+### Filter one benchmark across every host
+
+1. Open the locally downloaded `ckl_report.html`.
+2. Use **Benchmark across all hosts** above the summary counts to choose e.g. **Red Hat Enterprise Linux 8**, **Apache**, or **Firefox**.
+3. The top summary, CAT totals, and left-hand host list now cover only hosts with that benchmark. The **All hosts** row is selected automatically and displays all their findings in one table with a **Host / IP** column.
+4. Choose an individual host in the left panel to drill down; the benchmark filter remains in effect. Choose **All benchmarks** to restore the original view.
+
+The filter matches each checklist's benchmark identity (normally its CKL STIG ID), not the short category label, so unrelated benchmarks aren't combined inadvertently. The original CKLs, terminal summary, and YAML exports still contain **all** benchmarks; filtering is entirely within the HTML report.
+
+The History tab compares CKL snapshots **per individual host and benchmark**. To compare history after choosing a global benchmark, select a host from the list first. It does not merge unrelated hosts into one historical timeline.
 
 ### Historical comparison
 
