@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  EXAMPLE ONLY: Evaluate-STIG answer file for RHEL 8.
+
+  Before using:
+    1. Verify that STIGComments Name matches the RHEL 8 ShortName
+       in your installed Evaluate-STIG xml/STIGList.xml (often RHEL8).
+    2. Replace both example V-IDs with real vulnerability IDs.
+    3. Replace each Hostname placeholder with the actual target hostname.
+    4. Replace the comments with specific evidence and approval/reference.
+    5. Confirm the AnswerKey matches -AnswerKey in your invocation.
+
+  ExpectedStatus="O": these answers apply only when the evaluator
+  originally reports Open. Blank ValidationCode means an unconditional
+  match when the other selectors match. Use a validation script when practical.
+
+  NF = Not a Finding; NA = Not Applicable; O = Open; NR = Not Reviewed.
+  Neither a known failure nor an accepted risk alone justifies NF or NA.
+  This file does not remediate the system or modify an existing CKL.
+  These placeholder IDs/hostnames deliberately do not match real hosts.
+-->
+<STIGComments Name="RHEL8">
+
+  <!-- EXAMPLE 1: A verified false positive or verified alternate compliant configuration. -->
+  <Vuln ID="V-000000">
+    <AnswerKey Name="DEFAULT">
+      <Answer Index="1" ExpectedStatus="O"
+              Hostname="REPLACE_WITH_ACTUAL_HOSTNAME" ResultHash="">
+        <ValidationCode></ValidationCode>
+        <ValidTrueStatus>NF</ValidTrueStatus>
+        <ValidTrueComment>
+          Not a Finding. Manually confirmed compliance for this host.
+          Verification method/command: [REPLACE WITH ACTUAL COMMAND].
+          Result and supporting evidence: [REPLACE WITH EVIDENCE].
+          Reviewer, date, and change or assessment reference: [REPLACE].
+        </ValidTrueComment>
+        <ValidFalseStatus></ValidFalseStatus>
+        <ValidFalseComment></ValidFalseComment>
+      </Answer>
+    </AnswerKey>
+  </Vuln>
+
+  <!-- EXAMPLE 2: A check that the STIG itself says is not applicable to this system. -->
+  <Vuln ID="V-000001">
+    <AnswerKey Name="DEFAULT">
+      <Answer Index="1" ExpectedStatus="O"
+              Hostname="REPLACE_WITH_ACTUAL_HOSTNAME" ResultHash="">
+        <ValidationCode></ValidationCode>
+        <ValidTrueStatus>NA</ValidTrueStatus>
+        <ValidTrueComment>
+          Not Applicable. STIG applicability condition: [REPLACE WITH RULE TEXT].
+          Reason this host is outside the requirement scope: [REPLACE].
+          Evidence/verification method: [REPLACE WITH COMMAND OR RECORD].
+          Reviewer, date, and assessment reference: [REPLACE].
+        </ValidTrueComment>
+        <ValidFalseStatus></ValidFalseStatus>
+        <ValidFalseComment></ValidFalseComment>
+      </Answer>
+    </AnswerKey>
+  </Vuln>
+
+</STIGComments>
