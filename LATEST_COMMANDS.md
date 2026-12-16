@@ -46,25 +46,26 @@ python3 /path/to/rhel8-best-practices/scripts/ckl_html_report.py --prefer-mtime
 
 1. Open the locally downloaded `ckl_report.html`.
 2. Use **Benchmark across all hosts** above the summary counts to choose e.g. **Red Hat Enterprise Linux 8**, **Apache**, or **Firefox**.
-3. The top summary, CAT totals, and left-hand host list now cover only hosts with that benchmark. The **All hosts** row is selected automatically and displays all their findings in one table with a **Host / IP** column.
+3. The top summary, CAT totals, and left-hand host list now cover only hosts with that benchmark. In **Current findings**, the **All hosts** row is selected automatically and displays all matching findings with a **Host / IP** column. In **History & changes**, the selected host stays in focus if it has that benchmark.
 4. Choose an individual host in the left panel to drill down; the benchmark filter remains in effect. Choose **All benchmarks** to restore the original view.
 
 The filter matches each checklist's benchmark identity (normally its CKL STIG ID), not the short category label, so unrelated benchmarks aren't combined inadvertently. The original CKLs, terminal summary, and YAML exports still contain **all** benchmarks; filtering is entirely within the HTML report.
 
-The History tab compares CKL snapshots **per individual host and benchmark**. To compare history after choosing a global benchmark, select a host from the list first. It does not merge unrelated hosts into one historical timeline.
+The History tab compares CKL snapshots **per individual host and benchmark**. Selecting a benchmark at the top **also filters History**, and the selection stays active when you move to another host. You can also choose the benchmark directly in History; this automatically synchronizes the top-level benchmark filter and left-hand host list. The report does not merge unrelated hosts into one historical timeline.
 
 ### Historical comparison
 
 Open the downloaded `ckl_report.html`, choose a host, and switch to **History & changes**:
 
-1. Select a benchmark (RHEL 8, Apache, Firefox, etc.). Only CKLs for that same host and benchmark are compared.
-2. View available snapshots on the timeline, sorted by **file modification time**.
-3. Choose **Compare from** and **Compare to** CKLs. The report compares their V-IDs and uses the explicit status in each file:
+1. Select a benchmark (RHEL 8, Apache, Firefox, etc.) **once**. It filters the host list to servers with that benchmark and stays selected as you switch hosts.
+2. Click hosts in the left panel or use **Previous host / Next host** in History to review them in sequence. The navigation respects any hostname/IP search. Each host defaults to its own two most recent CKL files by modification time, so comparisons do not carry over between different servers.
+3. View available snapshots on the timeline, sorted by **file modification time**.
+4. Choose **Compare from** and **Compare to** CKLs. The report compares their V-IDs and uses the explicit status in each file:
    - **Newly open:** a previously **Not a Finding/Closed** V-ID becomes **Open**.
    - **Resolved:** an earlier **Open** V-ID is explicitly **Not a Finding/Closed** in the later CKL.
    - **Still open:** **Open** in both.
    - **Not comparable:** an Open V-ID missing from either checklist, or a status transition involving **Not Reviewed**, **Not Applicable**, or otherwise ambiguous information.
-4. Filter the change table by change type. Hover a row to see earlier/later raw statuses.
+5. Filter the change table by change type. Hover a row to see earlier/later raw statuses.
 
 **Cautions:** CKL modification time is only a file timestamp, not a trustworthy assessment/completion date (copying can change it). The report compares the same V-ID across CKLs, and a change in benchmark release can introduce/retire or renumber rules. Disappearing V-IDs are **never** automatically counted as remediated. The chosen **Current findings** CKL still follows the established highest benchmark V/R policy (unless `--prefer-mtime` is used), so it may not be the last snapshot on the chronological timeline.
 
