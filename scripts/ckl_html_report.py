@@ -438,6 +438,45 @@ th{background:var(--soft);font-size:10px;letter-spacing:.06em;text-transform:upp
 footer{color:var(--muted);font-size:11px;margin-top:22px}
 @media(max-width:1020px){.overview{grid-template-columns:repeat(3,1fr)}.stat:nth-child(3){border:0}.stat:nth-child(-n+3){border-bottom:1px solid var(--line)}.workspace{grid-template-columns:285px minmax(0,1fr)}}
 @media(max-width:730px){.shell{padding:16px 11px}.workspace{grid-template-columns:1fr}.overview{grid-template-columns:repeat(3,minmax(0,1fr))}.stat{padding:12px}.statvalue{font-size:22px}.tabs{padding:0 7px}th,td{padding:9px 11px}.benchcol{display:none}}
+
+/* History mode: flat layout, one comparison table, no nested cards */
+.mode-tabs{display:flex;gap:24px;padding:0 20px;border-block:1px solid var(--line);background:#fcfdff}
+.mode-tab{border:0;border-bottom:3px solid transparent;background:transparent;padding:12px 2px 11px;font-size:13px;font-weight:760;color:var(--muted)}
+.mode-tab.active{border-bottom-color:var(--accent);color:var(--accent)}
+.history-inner{padding:20px 20px 0}
+.history-top{display:flex;justify-content:space-between;align-items:end;gap:15px;flex-wrap:wrap}
+.history-top h3{margin:4px 0;font-size:17px}
+.history-top p{margin:0;color:var(--muted);font-size:12px}
+.form-label{color:var(--muted);display:block;font-size:10px;font-weight:760;text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px}
+select{font:inherit;border:1px solid var(--line);background:var(--white);color:var(--ink);border-radius:7px;padding:8px;max-width:100%}
+.timeline-title{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:20px 0 4px}
+.timeline{display:flex;gap:8px;align-items:stretch;overflow-x:auto;padding:8px 1px 15px}
+.timepoint{min-width:125px;flex:1;max-width:220px;text-align:left;border:1px solid transparent;border-radius:8px;background:transparent;padding:9px;color:var(--ink)}
+.timepoint:hover{background:var(--soft)}.timepoint.active{background:var(--accentbg);border-color:#abc5e9}
+.timepoint .dot{height:12px;width:12px;background:#fff;border:3px solid var(--accent);border-radius:50%;display:block;margin:0 0 10px 2px}
+.timepoint .date{display:block;font-weight:770;font-size:12px}.timepoint .version{display:block;font-size:11px;color:var(--muted)}
+.timepoint .amount{display:block;font-size:20px;font-weight:780;margin:8px 0 6px}
+.timepoint .meter{height:6px;border-radius:4px;background:#e9edf2;display:flex;overflow:hidden}
+.meter span{display:block;height:6px}.meter .cat1{background:#bf3542}.meter .cat2{background:#d9a039}.meter .cat3{background:#4fa5b7}
+.compare-chooser{display:flex;align-items:end;gap:10px;flex-wrap:wrap;padding:16px 0 14px;border-top:1px solid var(--line)}
+.compare-chooser select{min-width:160px;max-width:230px}.compare-arrow{font-size:18px;font-weight:750;padding-bottom:7px;color:var(--muted)}
+.compare-info{font-size:11px;color:var(--muted);max-width:250px;align-self:center}
+.change-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:5px 0 12px}
+.change-stat{padding:12px;border-right:1px solid var(--line)}.change-stat:last-child{border:0}
+.change-stat label{display:block;font-size:10px;color:var(--muted)}.change-stat strong{display:block;font-size:22px;margin-top:3px}
+.change-stat.new strong{color:var(--c1)}.change-stat.closed strong{color:#2b7b54}.change-stat.persist strong{color:#4b678e}.change-stat.missing strong{color:#9f721d}
+.history-explain{font-size:11px;color:var(--muted);line-height:1.5}
+.change-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 18px 14px}
+.change-filters{display:flex;gap:4px;flex-wrap:wrap}
+.change-filters button{border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:var(--white);font-size:11px;font-weight:730;color:var(--muted)}
+.change-filters button.active{background:var(--accentbg);color:var(--accent);border-color:#aac7ee}
+.statuschip{display:inline-block;white-space:nowrap;border-radius:5px;padding:3px 7px;font-size:11px;font-weight:750}
+.statuschip.new{background:var(--c1bg);color:var(--c1)}.statuschip.closed{background:#e7f7ee;color:#286b49}
+.statuschip.persist{background:#eef3fb;color:#4b6688}.statuschip.missing{background:var(--c2bg);color:#876320}
+.history-table .idcol{min-width:115px;white-space:nowrap}.history-table .statuscol{min-width:125px;white-space:nowrap}
+.history-table .catcol{min-width:64px;white-space:nowrap}.history-note{padding:12px 18px;font-size:11px;color:var(--muted);background:var(--soft)}
+@media(max-width:1100px){.change-stats{grid-template-columns:repeat(2,1fr)}.change-stat:nth-child(2){border:0}.change-stat:nth-child(-n+2){border-bottom:1px solid var(--line)}}
+@media(max-width:730px){.history-inner{padding:15px}.change-stats{grid-template-columns:repeat(2,1fr)}.mode-tabs{padding:0 13px}.compare-chooser select{min-width:120px}}
 </style></head><body>
 <div class="shell">
 <header><div class="overline">Security compliance / Checklist review</div>
@@ -455,11 +494,41 @@ footer{color:var(--muted);font-size:11px;margin-top:22px}
   <div class="titleline"><h2 class="hosttitle" id="hosttitle"></h2><span class="chip" id="totalopen"></span></div>
   <div class="muted" id="hostmeta"></div>
  </div>
+ <div class="mode-tabs" role="tablist" aria-label="Report view">
+  <button class="mode-tab active" id="modeCurrent" type="button" role="tab" aria-selected="true">Current findings</button>
+  <button class="mode-tab" id="modeHistory" type="button" role="tab" aria-selected="false">History &amp; changes</button>
+ </div>
+ <div id="currentView">
  <nav class="tabs" id="benchtabs" aria-label="STIG benchmarks"></nav>
  <div class="toolbar"><strong>Open findings</strong><span class="muted" id="showing"></span></div>
  <div class="filters"><input class="rulefilter" type="search" id="rulefilter" placeholder="Search V-ID or rule description" aria-label="Search findings"><div class="catfilters" id="catfilters"></div></div>
  <div class="tablescroll"><table aria-label="Selected host open findings"><thead><tr><th class="idcol">STIG ID</th><th>Rule description</th><th class="benchcol">Benchmark</th></tr></thead><tbody id="findingrows"></tbody></table></div>
  <div class="detailfoot" id="detailfoot"></div>
+ </div>
+ <div id="historyView" hidden>
+  <div class="history-inner">
+   <div class="history-top">
+    <div><div class="eyebrow">Review changes over time</div><h3>Checklist history</h3>
+     <p>Choose a benchmark and compare two CKL snapshots.</p></div>
+    <div><label class="form-label" for="historyBenchmark">STIG benchmark</label><select id="historyBenchmark"></select></div>
+   </div>
+   <div class="timeline-title"><strong>Open findings over time</strong><span class="muted">CKL file modification dates, not verified scan dates</span></div>
+   <div class="timeline" id="historyTimeline" aria-label="Checklist timeline"></div>
+   <div class="compare-chooser">
+    <div><label class="form-label" for="olderSelect">Compare from</label><select id="olderSelect"></select></div>
+    <span class="compare-arrow" aria-hidden="true">→</span>
+    <div><label class="form-label" for="newerSelect">Compare to</label><select id="newerSelect"></select></div>
+    <span class="compare-info" id="compareInfo"></span>
+   </div>
+   <div class="change-stats" id="historyStats"></div>
+   <p class="history-explain">“Resolved” means the same V-ID was Open in the earlier CKL and explicitly marked Not a Finding or Closed in the later one. Missing, renumbered, or Not Reviewed findings are not automatically treated as resolved.</p>
+  </div>
+  <div class="change-toolbar"><strong>Changes by STIG ID</strong><div class="change-filters" id="changeFilters"></div></div>
+  <div class="tablescroll"><table class="history-table" aria-label="Historical finding comparison">
+    <thead><tr><th class="idcol">STIG ID</th><th>Rule description</th><th class="catcol">CAT</th><th class="statuscol">Change</th></tr></thead><tbody id="historyRows"></tbody>
+  </table></div>
+  <div class="history-note" id="historyNote"></div>
+ </div>
 </section>
 </div>
 <div class="auditbar"><span id="selectionpolicy"></span><button type="button" class="auditbutton" id="audittoggle" aria-expanded="false">View selected / excluded CKLs</button></div>
