@@ -324,6 +324,7 @@ def make_html(hosts, skipped, warnings, total_files, prefer_mtime):
                 short_name = full_name if len(full_name) <= 26 else full_name[:25] + "..."
             report_benchmarks.append({
                 "key": str(index), "name": full_name, "short": short_name,
+                "scope_key": ck["identity"], "benchmark_id": ck["benchmark_id"],
                 "version": revision(ck), "source": ck["source"],
                 "findings": ck["findings"],
                 "history": [
@@ -391,7 +392,13 @@ h1{font-size:28px;line-height:1.1;letter-spacing:-.04em;margin:8px 0 8px}
 .panel{background:var(--white);border:1px solid var(--line);border-radius:10px;min-width:0;overflow:hidden}
 .panelhead{padding:20px 18px 11px;display:flex;justify-content:space-between;align-items:center}
 .panelhead h2{font-size:16px;margin:0}.muted{color:var(--muted);font-size:12px}
+.scope-controls{display:flex;align-items:end;gap:14px;flex-wrap:wrap;margin-top:22px}
+.scope-controls .form-label{margin-bottom:6px}
+.scope-controls select{min-width:230px;max-width:min(540px,100%);width:auto}
+.scope-controls .scope-note{padding-bottom:7px;color:var(--muted);font-size:12px}
 .hostsearch{display:block;width:calc(100% - 32px);margin:2px 16px 14px}
+.all-host{border-bottom:1px solid var(--line);border-radius:0;margin-bottom:5px;padding-block:13px}
+.hostcol{min-width:125px;max-width:180px;overflow-wrap:anywhere}
 input[type=search]{border:1px solid var(--line);border-radius:7px;padding:9px 10px;background:var(--white);color:var(--ink)}
 input:focus{outline:2px solid #9ab9e1;outline-offset:1px}
 .listhead,.hostrow{display:grid;grid-template-columns:minmax(0,1fr) 34px 34px 34px;gap:7px;align-items:center}
@@ -481,6 +488,10 @@ select{font:inherit;border:1px solid var(--line);background:var(--white);color:v
 <div class="shell">
 <header><div class="overline">Security compliance / Checklist review</div>
 <h1>CKL findings &amp; history</h1><p class="subtitle" id="generated"></p></header>
+<div class="scope-controls">
+ <div><label class="form-label" for="globalBenchmark">Benchmark across all hosts</label><select id="globalBenchmark" aria-label="Filter every host by STIG benchmark"></select></div>
+ <div class="scope-note" id="scopeHint">Use All hosts to see combined findings for the selected benchmark.</div>
+</div>
 <div class="overview" id="overview"></div>
 <div class="workspace">
 <section class="panel" aria-label="Hosts">
@@ -490,7 +501,7 @@ select{font:inherit;border:1px solid var(--line);background:var(--white);color:v
  <div class="hostlist" id="hostlist"></div>
 </section>
 <section class="panel" aria-label="Findings for selected host">
- <div class="detailhead"><div class="eyebrow">Selected host</div>
+ <div class="detailhead"><div class="eyebrow" id="selectionLabel">Selected host</div>
   <div class="titleline"><h2 class="hosttitle" id="hosttitle"></h2><span class="chip" id="totalopen"></span></div>
   <div class="muted" id="hostmeta"></div>
  </div>
@@ -502,7 +513,7 @@ select{font:inherit;border:1px solid var(--line);background:var(--white);color:v
  <nav class="tabs" id="benchtabs" aria-label="STIG benchmarks"></nav>
  <div class="toolbar"><strong>Open findings</strong><span class="muted" id="showing"></span></div>
  <div class="filters"><input class="rulefilter" type="search" id="rulefilter" placeholder="Search V-ID or rule description" aria-label="Search findings"><div class="catfilters" id="catfilters"></div></div>
- <div class="tablescroll"><table aria-label="Selected host open findings"><thead><tr><th class="idcol">STIG ID</th><th>Rule description</th><th class="benchcol">Benchmark</th></tr></thead><tbody id="findingrows"></tbody></table></div>
+ <div class="tablescroll"><table aria-label="Selected host open findings"><thead><tr><th class="idcol">STIG ID</th><th>Rule description</th><th class="hostcol" id="hostColumnHead" hidden>Host / IP</th><th class="benchcol">Benchmark</th></tr></thead><tbody id="findingrows"></tbody></table></div>
  <div class="detailfoot" id="detailfoot"></div>
  </div>
  <div id="historyView" hidden>
@@ -541,48 +552,107 @@ select{font:inherit;border:1px solid var(--line);background:var(--white);color:v
 'use strict';
 var data=JSON.parse(document.getElementById('report-data').textContent);
 var hosts=data.hosts, cats=['CAT1','CAT2','CAT3'];
-var selected=0, benchmark='all', severity='all';
+var selected=0, benchmark='all', severity='all', globalBenchmark='all';
 var reportMode='current', historyBenchmarkKey=null, previousIndex=0, nextIndex=0, changeFilter='all', lastHistoryHost=-1;
 function byid(id){return document.getElementById(id);}
 function node(tag,cls,value){var n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=String(value);return n;}
 function tally(rows){var result={CAT1:0,CAT2:0,CAT3:0};rows.forEach(function(f){if(result[f.cat]!==undefined)result[f.cat]++;});return result;}
-function items(host,bench){var result=[];host.benchmarks.forEach(function(b){if(bench!=='all'&&b.key!==bench)return;b.findings.forEach(function(f){result.push({cat:f.cat,id:f.id,title:f.title,short:b.short});});});return result;}
+function matchingBenchmarks(host){
+ return host.benchmarks.filter(function(b){return globalBenchmark==='all'||b.scope_key===globalBenchmark;});
+}
+function scopedHosts(){
+ return hosts.filter(function(h){return matchingBenchmarks(h).length>0;});
+}
+function items(host,bench){
+ var result=[];
+ matchingBenchmarks(host).forEach(function(b){
+  if(bench!=='all'&&b.key!==bench)return;
+  b.findings.forEach(function(f){
+   result.push({cat:f.cat,id:f.id,title:f.title,short:b.short,
+                host:host.host,hostname:host.hostname||host.host});
+  });
+ });
+ return result;
+}
+function renderGlobalBenchmarkOptions(){
+ var options=new Map();
+ hosts.forEach(function(h){h.benchmarks.forEach(function(b){
+  if(!options.has(b.scope_key))options.set(b.scope_key,b);
+ });});
+ var select=byid('globalBenchmark');select.replaceChildren();
+ var allOption=node('option','','All benchmarks');allOption.value='all';select.appendChild(allOption);
+ [...options.values()].sort(function(a,b){return a.name.localeCompare(b.name);}).forEach(function(b){
+  var opt=node('option','',b.name);
+  opt.value=b.scope_key;
+  select.appendChild(opt);
+ });
+ select.value=globalBenchmark;
+}
 function stat(title,val,cls){var d=node('div','stat');d.appendChild(node('div','statname',title));d.appendChild(node('div','statvalue '+(cls||''),val));return d;}
 function renderOverview(){
- var rows=[];hosts.forEach(function(h){rows=rows.concat(items(h,'all'));});
- var c=tally(rows),benchCount=hosts.reduce(function(n,h){return n+h.benchmarks.length;},0);
- byid('overview').replaceChildren(stat('Hosts',hosts.length),stat('Benchmarks',benchCount),stat('Open findings',rows.length),stat('CAT 1',c.CAT1,'cat1'),stat('CAT 2',c.CAT2,'cat2'),stat('CAT 3',c.CAT3,'cat3'));
+ var filtered=scopedHosts(), rows=[];
+ filtered.forEach(function(h){rows=rows.concat(items(h,'all'));});
+ var count=tally(rows),benchCount=filtered.reduce(function(n,h){return n+matchingBenchmarks(h).length;},0);
+ byid('overview').replaceChildren(
+  stat('Hosts',filtered.length),stat('Benchmarks',benchCount),stat('Open findings',rows.length),
+  stat('CAT 1',count.CAT1,'cat1'),stat('CAT 2',count.CAT2,'cat2'),stat('CAT 3',count.CAT3,'cat3')
+ );
  byid('generated').textContent='Generated '+data.generated+' · '+data.total_files+' CKL files scanned · '+data.excluded.length+' duplicates excluded';
  byid('selectionpolicy').textContent='Checklist selection: '+data.policy+' · '+data.excluded.length+' duplicates excluded';
+ var entry=byid('globalBenchmark').selectedOptions[0];
+ byid('scopeHint').textContent=globalBenchmark==='all'?
+  'All benchmarks and hosts. Choose one benchmark to filter every host.':
+  'Showing '+(entry?entry.textContent:'selected benchmark')+' across '+filtered.length+' hosts.';
 }
 function renderHosts(){
- var out=byid('hostlist'),term=byid('hostsearch').value.trim().toLowerCase(),visible=0;
+ var out=byid('hostlist'),term=byid('hostsearch').value.trim().toLowerCase(),visible=0,eligible=scopedHosts();
  out.replaceChildren();
+ var allRows=[];eligible.forEach(function(h){allRows=allRows.concat(items(h,'all'));});
+ var totals=tally(allRows);
+ var allButton=node('button','hostrow all-host'+(selected===-1?' selected':''));
+ allButton.type='button';allButton.setAttribute('aria-pressed',selected===-1?'true':'false');
+ var allName=node('span');
+ allName.appendChild(node('strong','','All hosts'));
+ allName.appendChild(node('small','',eligible.length+' hosts with this benchmark'));
+ allButton.appendChild(allName);
+ cats.forEach(function(cat){allButton.appendChild(node('span','num '+cat.toLowerCase(),totals[cat]));});
+ allButton.addEventListener('click',function(){
+  selected=-1;benchmark='all';severity='all';byid('rulefilter').value='';
+  renderHosts();renderDetails();
+ });
+ out.appendChild(allButton);
  hosts.forEach(function(h,i){
-   if((h.host+' '+h.hostname+' '+h.ip).toLowerCase().indexOf(term)===-1)return;
-   visible++;
-   var t=tally(items(h,'all')),b=node('button','hostrow'+(i===selected?' selected':''));
-   b.type='button';b.setAttribute('aria-pressed',i===selected?'true':'false');
-   var primary=h.hostname||h.host;
-   var part=node('span');part.appendChild(node('strong','',primary));
-   if(h.host!==primary)part.appendChild(node('small','',h.host));
-   b.appendChild(part);
-   cats.forEach(function(cat){b.appendChild(node('span','num '+cat.toLowerCase(),t[cat]));});
-   b.addEventListener('click',function(){selected=i;benchmark='all';severity='all';byid('rulefilter').value='';renderHosts();renderDetails();});
-   out.appendChild(b);
+  if(matchingBenchmarks(h).length===0)return;
+  if((h.host+' '+h.hostname+' '+h.ip).toLowerCase().indexOf(term)===-1)return;
+  visible++;
+  var t=tally(items(h,'all')),b=node('button','hostrow'+(i===selected?' selected':''));
+  b.type='button';b.setAttribute('aria-pressed',i===selected?'true':'false');
+  var primary=h.hostname||h.host;
+  var part=node('span');part.appendChild(node('strong','',primary));
+  if(h.host!==primary)part.appendChild(node('small','',h.host));
+  b.appendChild(part);
+  cats.forEach(function(cat){b.appendChild(node('span','num '+cat.toLowerCase(),t[cat]));});
+  b.addEventListener('click',function(){
+   selected=i;benchmark='all';severity='all';byid('rulefilter').value='';
+   renderHosts();renderDetails();
+  });
+  out.appendChild(b);
  });
  if(!visible)out.appendChild(node('div','empty','No matching hosts'));
- byid('hostcount').textContent=visible+' of '+hosts.length;
+ byid('hostcount').textContent=visible+' of '+eligible.length;
 }
 function renderTabs(host){
  var nav=byid('benchtabs');nav.replaceChildren();
+ // The global scope selector already chooses a benchmark when active.
+ nav.hidden=(selected===-1||globalBenchmark!=='all');
+ if(nav.hidden)return;
  var options=[{key:'all',short:'All benchmarks',findings:items(host,'all')}];
- host.benchmarks.forEach(function(b){options.push({key:b.key,short:b.short,findings:b.findings});});
+ matchingBenchmarks(host).forEach(function(b){options.push({key:b.key,short:b.short,findings:b.findings});});
  options.forEach(function(b){
-   var button=node('button','tab'+(b.key===benchmark?' active':''),b.short+'  '+b.findings.length);
-   button.type='button';button.setAttribute('aria-pressed',b.key===benchmark?'true':'false');
-   button.addEventListener('click',function(){benchmark=b.key;renderDetails();});
-   nav.appendChild(button);
+  var button=node('button','tab'+(b.key===benchmark?' active':''),b.short+'  '+b.findings.length);
+  button.type='button';button.setAttribute('aria-pressed',b.key===benchmark?'true':'false');
+  button.addEventListener('click',function(){benchmark=b.key;renderDetails();});
+  nav.appendChild(button);
  });
 }
 function renderCats(){
@@ -594,31 +664,62 @@ function renderCats(){
    bar.appendChild(btn);
  });
 }
-function renderTable(host){
+function renderTable(){
  var body=byid('findingrows');body.replaceChildren();
- var all=items(host,benchmark),q=byid('rulefilter').value.toLowerCase().trim();
- var visible=all.filter(function(f){return (severity==='all'||f.cat===severity)&&(f.id+' '+f.title+' '+f.short).toLowerCase().indexOf(q)!==-1;});
+ var aggregate=selected===-1,chosen=aggregate?scopedHosts():[hosts[selected]],all=[];
+ chosen.forEach(function(h){all=all.concat(items(h,aggregate?'all':benchmark));});
+ var query=byid('rulefilter').value.toLowerCase().trim();
+ var visible=all.filter(function(f){
+  return (severity==='all'||f.cat===severity)&&
+   (f.id+' '+f.title+' '+f.short+' '+f.host+' '+f.hostname).toLowerCase().indexOf(query)!==-1;
+ });
+ byid('hostColumnHead').hidden=!aggregate;
  byid('showing').textContent=visible.length+' of '+all.length+' findings';
  cats.forEach(function(cat){
-   var matches=visible.filter(function(f){return f.cat===cat;});
-   if(!matches.length)return;
-   var heading=node('tr','group'),td=node('td');td.colSpan=3;
-   td.appendChild(node('span','catbadge '+cat.toLowerCase(),cat));
-   td.appendChild(document.createTextNode('  '+matches.length+' open finding'+(matches.length===1?'':'s')));
-   heading.appendChild(td);body.appendChild(heading);
-   matches.forEach(function(f){
-     var row=node('tr');row.appendChild(node('td','idcol',f.id));row.appendChild(node('td','',f.title));row.appendChild(node('td','benchcol',f.short));body.appendChild(row);
-   });
+  var matches=visible.filter(function(f){return f.cat===cat;});
+  if(!matches.length)return;
+  var heading=node('tr','group'),td=node('td');td.colSpan=aggregate?4:3;
+  td.appendChild(node('span','catbadge '+cat.toLowerCase(),cat));
+  td.appendChild(document.createTextNode('  '+matches.length+' open finding'+(matches.length===1?'':'s')));
+  heading.appendChild(td);body.appendChild(heading);
+  matches.forEach(function(f){
+   var row=node('tr');
+   row.appendChild(node('td','idcol',f.id));
+   row.appendChild(node('td','',f.title));
+   if(aggregate)row.appendChild(node('td','hostcol',f.host));
+   row.appendChild(node('td','benchcol',f.short));
+   body.appendChild(row);
+  });
  });
- if(!visible.length){var row=node('tr'),cell=node('td','empty','No findings match the selected filters.');cell.colSpan=3;row.appendChild(cell);body.appendChild(row);}
+ if(!visible.length){
+  var row=node('tr'),cell=node('td','empty','No findings match the selected filters.');
+  cell.colSpan=aggregate?4:3;row.appendChild(cell);body.appendChild(row);
+ }
 }
 function renderDetails(){
- if(!hosts.length){byid('hosttitle').textContent='No valid checklists';byid('totalopen').textContent='0 open';byid('hostmeta').textContent='Review parsing warnings below.';byid('benchtabs').replaceChildren();byid('catfilters').replaceChildren();byid('findingrows').replaceChildren();byid('showing').textContent='0 findings';byid('detailfoot').textContent='No data';return;}
- var h=hosts[selected],all=items(h,'all'),name=h.hostname||h.host;
- byid('hosttitle').textContent=name;byid('totalopen').textContent=all.length+' open';
- byid('hostmeta').textContent=(h.ip||h.host)+' · '+h.benchmarks.length+' STIG benchmarks';
- renderTabs(h);renderCats();renderTable(h);if(reportMode==='history')renderHistory();
- byid('detailfoot').textContent=h.benchmarks.length+' selected checklists for this host · See selection details below';
+ if(!hosts.length){
+  byid('hosttitle').textContent='No valid checklists';
+  byid('totalopen').textContent='0 open';byid('hostmeta').textContent='Review parsing warnings below.';
+  byid('benchtabs').replaceChildren();byid('catfilters').replaceChildren();
+  byid('findingrows').replaceChildren();byid('showing').textContent='0 findings';
+  byid('detailfoot').textContent='No data';return;
+ }
+ var aggregate=selected===-1;
+ var subset=aggregate?scopedHosts():[hosts[selected]];
+ var all=[];subset.forEach(function(h){all=all.concat(items(h,'all'));});
+ var name=aggregate?'All hosts':(hosts[selected].hostname||hosts[selected].host);
+ var benchCount=subset.reduce(function(n,h){return n+matchingBenchmarks(h).length;},0);
+ byid('selectionLabel').textContent=aggregate?'Combined scope':'Selected host';
+ byid('hosttitle').textContent=name;
+ byid('totalopen').textContent=all.length+' open';
+ byid('hostmeta').textContent=aggregate?
+   subset.length+' hosts · '+benchCount+' selected checklists':
+   (hosts[selected].ip||hosts[selected].host)+' · '+benchCount+' STIG benchmarks';
+ renderTabs(aggregate?null:hosts[selected]);renderCats();renderTable();
+ if(reportMode==='history')renderHistory();
+ byid('detailfoot').textContent=aggregate?
+  'Combined open findings across hosts · Select one host to compare checklist history':
+  benchCount+' selected checklists for this host · See selection details below';
 }
 function audit(){
  var chosen=byid('selectedfiles'),excluded=byid('excludedfiles'),warning=byid('warnings');
@@ -635,7 +736,7 @@ function normStatus(value){return String(value||'').toLowerCase().replace(/[^a-z
 function isOpenStatus(row){return !!row&&normStatus(row.status)==='open';}
 function isClosedStatus(row){return !!row&&['notafinding','closed'].indexOf(normStatus(row.status))!==-1;}
 function selectedHistory(){
- if(!hosts.length)return [];
+ if(!hosts.length||selected<0)return [];
  var host=hosts[selected],bench=host.benchmarks.find(function(b){return b.key===historyBenchmarkKey;});
  return bench?(bench.history||[]):[];
 }
@@ -646,14 +747,14 @@ function resetComparison(){
  changeFilter='all';
 }
 function changeBenchForHost(){
- if(!hosts.length)return;
+ if(!hosts.length||selected<0)return;
  var host=hosts[selected];
  if(lastHistoryHost!==selected){
   historyBenchmarkKey=null;
   lastHistoryHost=selected;
  }
- if(!host.benchmarks.some(function(b){return b.key===historyBenchmarkKey;})){
-  historyBenchmarkKey=host.benchmarks.length?host.benchmarks[0].key:null;
+ if(!matchingBenchmarks(host).some(function(b){return b.key===historyBenchmarkKey;})){
+  historyBenchmarkKey=matchingBenchmarks(host).length?matchingBenchmarks(host)[0].key:null;
   resetComparison();
  }
 }
@@ -687,6 +788,17 @@ function buildHistoricalDiff(arr){
  return result;
 }
 function renderHistory(){
+ if(!hosts.length||selected<0){
+  byid('historyTimeline').replaceChildren(node('div','empty',selected<0?
+   'Select an individual host from the left to compare its checklist history.':'No usable CKLs loaded.'));
+  byid('historyBenchmark').replaceChildren();
+  byid('olderSelect').replaceChildren();byid('newerSelect').replaceChildren();
+  byid('historyStats').replaceChildren();byid('historyRows').replaceChildren();
+  byid('compareInfo').textContent='Choose a host to compare CKLs.';
+  byid('historyNote').textContent='Historical comparisons are performed per host and benchmark.';
+  byid('changeFilters').replaceChildren();
+  return;
+ }
  if(!hosts.length){
   byid('historyTimeline').replaceChildren(node('div','empty','No usable CKLs loaded.'));
   return;
@@ -694,7 +806,7 @@ function renderHistory(){
  changeBenchForHost();
  var host=hosts[selected],selector=byid('historyBenchmark'),arr=selectedHistory();
  selector.replaceChildren();
- host.benchmarks.forEach(function(b){
+ matchingBenchmarks(host).forEach(function(b){
   var opt=node('option','',b.short+' · '+b.name);
   opt.value=b.key;selector.appendChild(opt);
  });
@@ -795,7 +907,7 @@ function setReportMode(mode){
 }
 byid('modeCurrent').addEventListener('click',function(){setReportMode('current');});
 byid('modeHistory').addEventListener('click',function(){
- if(hosts.length&&benchmark!=='all'&&hosts[selected].benchmarks.some(function(b){return b.key===benchmark;})){
+ if(hosts.length&&selected>=0&&benchmark!=='all'&&hosts[selected].benchmarks.some(function(b){return b.key===benchmark;})){
   historyBenchmarkKey=benchmark;lastHistoryHost=selected;resetComparison();
  }
  setReportMode('history');
@@ -816,14 +928,20 @@ byid('newerSelect').addEventListener('change',function(){
  renderHistory();
 });
 
+byid('globalBenchmark').addEventListener('change',function(){
+ globalBenchmark=this.value;selected=-1;benchmark='all';severity='all';
+ historyBenchmarkKey=null;lastHistoryHost=-1;
+ byid('rulefilter').value='';
+ renderOverview();renderHosts();renderDetails();
+});
 byid('hostsearch').addEventListener('input',renderHosts);
-byid('rulefilter').addEventListener('input',function(){if(hosts.length)renderTable(hosts[selected]);});
+byid('rulefilter').addEventListener('input',function(){if(hosts.length)renderTable();});
 byid('audittoggle').addEventListener('click',function(){
  var panel=byid('auditpanel');panel.hidden=!panel.hidden;
  this.setAttribute('aria-expanded',panel.hidden?'false':'true');
  this.textContent=panel.hidden?'View selected / excluded CKLs':'Hide checklist selection details';
 });
-renderOverview();renderHosts();renderDetails();audit();
+renderGlobalBenchmarkOptions();renderOverview();renderHosts();renderDetails();audit();
 })();
 </script></body></html>
 '''
