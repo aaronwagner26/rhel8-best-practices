@@ -22,7 +22,7 @@ bash /path/to/rhel8-best-practices/scripts/ckl_open_findings_summary.sh
 - **`ckl_report.html`:** offline, self-contained HTML with a quick host-summary table, linked/expandable host sections, benchmark sections (RHEL 8, Apache, Firefox, etc.), CAT1/2/3 groups, each open V-ID and short rule title, search, and an excluded-duplicate checklist audit.
 - **`ckl_summary.yaml`:** hierarchical machine- and human-readable summary containing host totals, benchmark totals, findings grouped by category, selected source CKL filenames and versions, and excluded duplicates/warnings.
 
-By default, reports are written to **the home directory of UID 1000**, under `ckl-reports/`. When run as root, the script sets the output files to **UID/GID 1000:1000** and file mode **0600**, so the SFTP user can download them without changing ownership. The output directory must be reachable by that account. You can override the location and ownership:
+**Both `ckl_report.html` and `ckl_summary.yaml` are saved to two locations on every run:** (1) your **current working directory**, alongside the CKL inputs when run there; and (2) **the home directory of UID 1000**, under `ckl-reports/`, for convenient SFTP download. When run as root, report files in **both locations** are set to **UID/GID 1000:1000** and file mode **0600**. The parent directories must be accessible to the SFTP account for it to browse/download the files; saving a second copy in the user's home helps if the CKL directory is root-only. You can override the second output directory and ownership (the current-directory copy is still generated):
 
 ```bash
 python3 /path/to/rhel8-best-practices/scripts/ckl_html_report.py \
@@ -48,7 +48,7 @@ python3 /path/to/rhel8-best-practices/scripts/ckl_html_report.py --prefer-mtime
 - When multiple CKLs contain the **same host + same benchmark**, only one is counted; the default chooses the **highest STIG benchmark version and release**, then newest file modification time on ties.
 - Use `--prefer-mtime` to choose the most recently modified file instead. **A newer benchmark version is not necessarily a newer assessment**, and moving files can change modification times. Neither proves the actual checklist completion date.
 - The HTML and YAML reports list selected and excluded files. If a host/IP or benchmark cannot be confidently matched, inspect the source metadata before relying on totals.
-- CKL inputs are never edited. Existing report outputs are refreshed on each run; permissions remain restrictive.
+- CKL inputs are never edited. Existing report outputs are refreshed on each run in **both locations**; permissions remain restrictive.
 
 Source files: [Python report generator](scripts/ckl_html_report.py) · [Bash entrypoint](scripts/ckl_open_findings_summary.sh).
 
