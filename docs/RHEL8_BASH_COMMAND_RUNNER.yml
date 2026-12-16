@@ -1,26 +1,51 @@
 ---
-# Basic Ansible runner for RHEL 8 STIG remediation commands.
-# For the next STIG, change ONLY the command(s) inside the shell block.
+# RHEL 8 DISA STIG remediation playbook - append a new tagged task for each STIG.
+# Targets hosts provided by the inventory and runs each command as root.
 #
-# Example run from your Ansible controller (trailing comma after last IP is required):
+# Example: run all STIG tasks against multiple IPs (note the final comma):
 # ansible-playbook -i '192.0.2.10,192.0.2.11,' -u YOUR_SSH_USER -K docs/RHEL8_BASH_COMMAND_RUNNER.yml
-# Add -k if SSH authentication also requires a password.
 #
-# Current example: V-230264 - only changes existing active gpgcheck=0 entries
-# in *.repo files. Missing gpgcheck settings and trusted key configuration
-# require separate checks.
+# Run one STIG only: add --tags V-230264
+# Run a severity category only: add --tags CAT1
+# Add -k if SSH authentication requires a password.
+#
+# WARNING: V-272484 overwrites /etc/sudoers.d/admins. Check for existing
+# rules and test on one host before applying to all machines.
 
-- name: Run a Bash command as root on selected RHEL 8 hosts
+- name: Apply RHEL 8 DISA STIG remediations
   hosts: all
   gather_facts: false
   become: true
   become_user: root
 
   tasks:
-    - name: V-230264 - Enable GPG checks in YUM repository files
+    - name: V-272484 - Configure sudo SELinux context for admins (CAT2)
       ansible.builtin.shell: |
-        # REPLACE THE COMMANDS BELOW FOR YOUR NEXT STIG FIX.
+        set -e
+
+        cat > /etc/sudoers.d/admins <<'EOF'
+        # FreeIPA group designated to administer this VM.
+        %admins ALL=(root) TYPE=sysadm_t ROLE=sysadm_r ALL
+
+        # Uncomment only if vmadmin is also a designated local administrator.
+        # user ALL=(root) TYPE=sysadm_t ROLE=sysadm_r ALL
+        EOF
+
+        chown root:root /etc/sudoers.d/admins
+        chmod 0440 /etc/sudoers.d/admins
+        visudo -c
+      args:
+        executable: /bin/bash
+      tags:
+        - CAT2
+        - V-272484
+
+    - name: V-230264 - Enable GPG checks in YUM repository files (CAT1)
+      ansible.builtin.shell: |
         find /etc/yum.repos.d -maxdepth 1 -type f -name '*.repo' \
           -exec sed -i -E 's/^([[:space:]]*gpgcheck[[:space:]]*=[[:space:]]*)0([[:space:]]*(#.*)?)$/\11\2/' {} +
       args:
         executable: /bin/bash
+      tags:
+        - CAT1
+        - V-230264
