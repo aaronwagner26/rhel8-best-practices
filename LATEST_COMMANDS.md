@@ -19,7 +19,7 @@ bash /path/to/rhel8-best-practices/scripts/ckl_open_findings_summary.sh
 ### Reports
 
 - **Terminal:** one row per host/IP with aggregate CAT1/CAT2/CAT3 counts and number of selected STIG benchmarks.
-- **`ckl_report.html`:** offline, self-contained HTML with a quick host-summary table, linked/expandable host sections, benchmark sections (RHEL 8, Apache, Firefox, etc.), CAT1/2/3 groups, each open V-ID and short rule title, search, and an excluded-duplicate checklist audit.
+- **`ckl_report.html`:** offline, self-contained HTML dashboard with a single host selector on the left, benchmark tabs across the top, CAT1/CAT2/CAT3 filters, and one table of open V-IDs and short rule descriptions. Includes searching and a separate selected/excluded checklist audit; no nested expandable finding cards.
 - **`ckl_summary.yaml`:** hierarchical machine- and human-readable summary containing host totals, benchmark totals, findings grouped by category, selected source CKL filenames and versions, and excluded duplicates/warnings.
 
 **Both `ckl_report.html` and `ckl_summary.yaml` are saved to two locations on every run:** (1) your **current working directory**, alongside the CKL inputs when run there; and (2) **the home directory of UID 1000**, under `ckl-reports/`, for convenient SFTP download. When run as root, report files in **both locations** are set to **UID/GID 1000:1000** and file mode **0600**. The parent directories must be accessible to the SFTP account for it to browse/download the files; saving a second copy in the user's home helps if the CKL directory is root-only. You can override the second output directory and ownership (the current-directory copy is still generated):
