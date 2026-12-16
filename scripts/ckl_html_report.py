@@ -434,9 +434,12 @@ th,td{text-align:left;vertical-align:top;padding:10px 17px;border-bottom:1px sol
 th{background:var(--soft);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .idcol{min-width:115px;width:115px;white-space:nowrap;font-family:Consolas,ui-monospace,monospace;font-weight:740}
 .benchcol{min-width:110px;width:115px;color:#536882}
-.group td{background:var(--soft);font-weight:760;font-size:11px;border-top:1px solid var(--line);padding:9px 17px}
-.catbadge{border-radius:5px;padding:3px 7px;font-weight:800}
-.catbadge.cat1{background:var(--c1bg)}.catbadge.cat2{background:var(--c2bg)}.catbadge.cat3{background:var(--c3bg)}
+.group td{background:var(--soft);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 17px}
+.group-band{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.group-label{display:inline-flex;align-items:center;gap:9px;font-size:12px;font-weight:800;color:var(--ink);white-space:nowrap}
+.group-indicator{width:4px;height:16px;border-radius:3px;background:var(--muted);display:inline-block;flex:none}
+.group-indicator.cat1{background:var(--c1)}.group-indicator.cat2{background:var(--c2)}.group-indicator.cat3{background:var(--c3)}
+.group-count{color:var(--muted);font-size:11px;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
 .detailfoot{background:var(--soft);color:var(--muted);padding:13px 18px;font-size:11px}
 .auditbar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-top:20px;color:var(--muted);font-size:12px}
 .auditbutton{border:0;background:transparent;color:var(--accent);font-weight:730;padding:5px 0}
@@ -855,9 +858,14 @@ function renderTable(){
   var matches=visible.filter(function(f){return f.cat===cat;});
   if(!matches.length)return;
   var heading=node('tr','group'),td=node('td');td.colSpan=aggregate?4:3;
-  td.appendChild(node('span','catbadge '+cat.toLowerCase(),cat));
-  td.appendChild(document.createTextNode('  '+matches.length+' '+(aggregate?'unique open benchmark/V-ID':'open finding')+(matches.length===1?'':'s')));
-  heading.appendChild(td);body.appendChild(heading);
+  var band=node('div','group-band');
+  var label=node('span','group-label');
+  label.appendChild(node('span','group-indicator '+cat.toLowerCase()));
+  label.appendChild(node('span','',cat));
+  band.appendChild(label);
+  var countLabel=aggregate?(matches.length===1?'unique open finding':'unique open findings'):(matches.length===1?'open finding':'open findings');
+  band.appendChild(node('span','group-count',matches.length+' '+countLabel));
+  td.appendChild(band);heading.appendChild(td);body.appendChild(heading);
   matches.forEach(function(f){
    var row=node('tr');
    row.appendChild(node('td','idcol',f.id));
