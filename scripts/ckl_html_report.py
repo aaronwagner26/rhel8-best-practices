@@ -542,6 +542,7 @@ select{font:inherit;border:1px solid var(--line);background:var(--white);color:v
 var data=JSON.parse(document.getElementById('report-data').textContent);
 var hosts=data.hosts, cats=['CAT1','CAT2','CAT3'];
 var selected=0, benchmark='all', severity='all';
+var reportMode='current', historyBenchmarkKey=null, previousIndex=0, nextIndex=0, changeFilter='all', lastHistoryHost=-1;
 function byid(id){return document.getElementById(id);}
 function node(tag,cls,value){var n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=String(value);return n;}
 function tally(rows){var result={CAT1:0,CAT2:0,CAT3:0};rows.forEach(function(f){if(result[f.cat]!==undefined)result[f.cat]++;});return result;}
@@ -616,7 +617,7 @@ function renderDetails(){
  var h=hosts[selected],all=items(h,'all'),name=h.hostname||h.host;
  byid('hosttitle').textContent=name;byid('totalopen').textContent=all.length+' open';
  byid('hostmeta').textContent=(h.ip||h.host)+' · '+h.benchmarks.length+' STIG benchmarks';
- renderTabs(h);renderCats();renderTable(h);
+ renderTabs(h);renderCats();renderTable(h);if(reportMode==='history')renderHistory();
  byid('detailfoot').textContent=h.benchmarks.length+' selected checklists for this host · See selection details below';
 }
 function audit(){
@@ -629,6 +630,192 @@ function audit(){
  data.warnings.forEach(function(w){add(warning,w);});
  if(!warning.children.length)add(warning,'No warnings.');
 }
+
+function normStatus(value){return String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');}
+function isOpenStatus(row){return !!row&&normStatus(row.status)==='open';}
+function isClosedStatus(row){return !!row&&['notafinding','closed'].indexOf(normStatus(row.status))!==-1;}
+function selectedHistory(){
+ if(!hosts.length)return [];
+ var host=hosts[selected],bench=host.benchmarks.find(function(b){return b.key===historyBenchmarkKey;});
+ return bench?(bench.history||[]):[];
+}
+function resetComparison(){
+ var arr=selectedHistory();
+ previousIndex=Math.max(0,arr.length-2);
+ nextIndex=Math.max(0,arr.length-1);
+ changeFilter='all';
+}
+function changeBenchForHost(){
+ if(!hosts.length)return;
+ var host=hosts[selected];
+ if(lastHistoryHost!==selected){
+  historyBenchmarkKey=null;
+  lastHistoryHost=selected;
+ }
+ if(!host.benchmarks.some(function(b){return b.key===historyBenchmarkKey;})){
+  historyBenchmarkKey=host.benchmarks.length?host.benchmarks[0].key:null;
+  resetComparison();
+ }
+}
+function displaySnapshotDate(s){
+ if(!s||!s.modified)return 'Unknown date';
+ var d=new Date(s.modified);
+ return isNaN(d.getTime())?s.modified:d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+}
+function buildHistoricalDiff(arr){
+ if(arr.length<2||previousIndex>=nextIndex)return [];
+ var previous=new Map(),current=new Map();
+ arr[previousIndex].entries.forEach(function(entry){previous.set(entry.id.trim().toUpperCase(),entry);});
+ arr[nextIndex].entries.forEach(function(entry){current.set(entry.id.trim().toUpperCase(),entry);});
+ var ids=new Set([...previous.keys(),...current.keys()]);
+ var result=[];
+ ids.forEach(function(id){
+  var p=previous.get(id),n=current.get(id),wasOpen=isOpenStatus(p),nowOpen=isOpenStatus(n),kind=null;
+  if(wasOpen&&nowOpen)kind='persist';
+  else if(wasOpen&&isClosedStatus(n))kind='closed';
+  else if(isClosedStatus(p)&&nowOpen)kind='new';
+  else if(wasOpen||nowOpen)kind='missing';
+  if(!kind)return;
+  var entry=n||p;
+  result.push({
+   id:entry.id,title:entry.title,cat:entry.cat,kind:kind,
+   earlier:p?p.status||'Unreviewed':'Not in CKL',
+   later:n?n.status||'Unreviewed':'Not in CKL',
+  });
+ });
+ result.sort(function(a,b){return a.id.localeCompare(b.id,undefined,{numeric:true});});
+ return result;
+}
+function renderHistory(){
+ if(!hosts.length){
+  byid('historyTimeline').replaceChildren(node('div','empty','No usable CKLs loaded.'));
+  return;
+ }
+ changeBenchForHost();
+ var host=hosts[selected],selector=byid('historyBenchmark'),arr=selectedHistory();
+ selector.replaceChildren();
+ host.benchmarks.forEach(function(b){
+  var opt=node('option','',b.short+' · '+b.name);
+  opt.value=b.key;selector.appendChild(opt);
+ });
+ if(historyBenchmarkKey!==null)selector.value=historyBenchmarkKey;
+ if(arr.length){
+  previousIndex=Math.min(previousIndex,arr.length-1);
+  nextIndex=Math.min(nextIndex,arr.length-1);
+  if(arr.length>1&&previousIndex>=nextIndex){previousIndex=arr.length-2;nextIndex=arr.length-1;}
+ }else{previousIndex=0;nextIndex=0;}
+ var timeline=byid('historyTimeline');timeline.replaceChildren();
+ var maxCount=Math.max(1,...arr.map(function(s){return s.counts.CAT1+s.counts.CAT2+s.counts.CAT3;}));
+ arr.forEach(function(s,i){
+  var count=s.counts.CAT1+s.counts.CAT2+s.counts.CAT3;
+  var b=node('button','timepoint'+(i===nextIndex?' active':''));
+  b.type='button';b.title=s.source+' · '+s.version+' · modified '+s.modified;
+  b.setAttribute('aria-label','File '+s.source+', '+count+' open');
+  b.appendChild(node('span','dot'));
+  b.appendChild(node('span','date',displaySnapshotDate(s)));
+  b.appendChild(node('span','version',s.version+(s.selected?' · current':'')));
+  b.appendChild(node('span','amount',count+' open'));
+  var meter=node('div','meter');
+  cats.forEach(function(cat){
+   var segment=node('span',cat.toLowerCase());
+   segment.style.width=(100*s.counts[cat]/maxCount)+'%';
+   meter.appendChild(segment);
+  });
+  b.appendChild(meter);
+  b.addEventListener('click',function(){
+   if(i===0&&arr.length>1){previousIndex=0;nextIndex=1;}
+   else {nextIndex=i;previousIndex=Math.max(0,nextIndex-1);}
+   renderHistory();
+  });
+  timeline.appendChild(b);
+ });
+ if(!arr.length)timeline.appendChild(node('div','empty','No checklist history for this benchmark.'));
+ var first=byid('olderSelect'),second=byid('newerSelect');
+ first.replaceChildren();second.replaceChildren();
+ arr.forEach(function(s,i){
+  var label=displaySnapshotDate(s)+' · '+s.version+' · '+s.source;
+  var one=node('option','',label),two=node('option','',label);
+  one.value=i;two.value=i;first.appendChild(one);second.appendChild(two);
+ });
+ first.value=String(previousIndex);second.value=String(nextIndex);
+ first.disabled=arr.length<2;second.disabled=arr.length<2;
+ byid('compareInfo').textContent=arr.length<2?'Only one CKL available — add another to compare.':
+   arr.length+' CKLs available; dates are file modification times.';
+ var diff=buildHistoricalDiff(arr);
+ var metrics=byid('historyStats');metrics.replaceChildren();
+ [
+  {key:'new',label:'Newly open'},{key:'closed',label:'Resolved'},
+  {key:'persist',label:'Still open'},{key:'missing',label:'Not comparable'}
+ ].forEach(function(metric){
+  var pane=node('div','change-stat '+metric.key);
+  pane.appendChild(node('label','',metric.label));
+  pane.appendChild(node('strong','',diff.filter(function(f){return f.kind===metric.key;}).length));
+  metrics.appendChild(pane);
+ });
+ var bar=byid('changeFilters');bar.replaceChildren();
+ [{key:'all',name:'All'},{key:'new',name:'New'},{key:'closed',name:'Resolved'},
+  {key:'persist',name:'Still open'},{key:'missing',name:'Not comparable'}].forEach(function(x){
+   var b=node('button',x.key===changeFilter?'active':'',x.name);
+   b.type='button';b.setAttribute('aria-pressed',x.key===changeFilter?'true':'false');
+   b.addEventListener('click',function(){changeFilter=x.key;renderHistory();});
+   bar.appendChild(b);
+  });
+ var table=byid('historyRows');table.replaceChildren();
+ var labels={new:'Newly open',closed:'Resolved',persist:'Still open',missing:'Not comparable'};
+ var filtered=diff.filter(function(f){return changeFilter==='all'||changeFilter===f.kind;});
+ filtered.forEach(function(f){
+  var row=node('tr');row.title=f.earlier+' → '+f.later;
+  row.appendChild(node('td','idcol',f.id));
+  row.appendChild(node('td','',f.title));
+  row.appendChild(node('td','catcol',f.cat));
+  var status=node('td','statuscol');
+  status.appendChild(node('span','statuschip '+f.kind,labels[f.kind]));
+  row.appendChild(status);table.appendChild(row);
+ });
+ if(!filtered.length){
+  var row=node('tr'),cell=node('td','empty',arr.length<2?
+    'Only one checklist is available for this benchmark.':
+    'No findings match this comparison or filter.');
+  cell.colSpan=4;row.appendChild(cell);table.appendChild(row);
+ }
+ var note='Comparisons use the same V-ID within the same benchmark. File modification time is not a verified assessment date.';
+ note+=' Missing or renumbered IDs, unreviewed statuses, and ambiguous transitions are not counted as resolved.';
+ if(arr.length>1)note+=' Comparing '+arr[previousIndex].source+' → '+arr[nextIndex].source+'.';
+ byid('historyNote').textContent=note;
+}
+function setReportMode(mode){
+ reportMode=mode;
+ byid('modeCurrent').classList.toggle('active',mode==='current');
+ byid('modeHistory').classList.toggle('active',mode==='history');
+ byid('modeCurrent').setAttribute('aria-selected',mode==='current'?'true':'false');
+ byid('modeHistory').setAttribute('aria-selected',mode==='history'?'true':'false');
+ byid('currentView').hidden=mode!=='current';
+ byid('historyView').hidden=mode!=='history';
+ if(mode==='history')renderHistory();
+}
+byid('modeCurrent').addEventListener('click',function(){setReportMode('current');});
+byid('modeHistory').addEventListener('click',function(){
+ if(hosts.length&&benchmark!=='all'&&hosts[selected].benchmarks.some(function(b){return b.key===benchmark;})){
+  historyBenchmarkKey=benchmark;lastHistoryHost=selected;resetComparison();
+ }
+ setReportMode('history');
+});
+byid('historyBenchmark').addEventListener('change',function(){
+ historyBenchmarkKey=this.value;resetComparison();renderHistory();
+});
+byid('olderSelect').addEventListener('change',function(){
+ previousIndex=Number(this.value);
+ var arr=selectedHistory();
+ if(previousIndex>=nextIndex)nextIndex=Math.min(arr.length-1,previousIndex+1);
+ if(previousIndex>=nextIndex)previousIndex=Math.max(0,nextIndex-1);
+ renderHistory();
+});
+byid('newerSelect').addEventListener('change',function(){
+ nextIndex=Number(this.value);
+ if(previousIndex>=nextIndex)previousIndex=Math.max(0,nextIndex-1);
+ renderHistory();
+});
+
 byid('hostsearch').addEventListener('input',renderHosts);
 byid('rulefilter').addEventListener('input',function(){if(hosts.length)renderTable(hosts[selected]);});
 byid('audittoggle').addEventListener('click',function(){
