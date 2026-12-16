@@ -1,29 +1,36 @@
 # Latest commands
 
-## 1. Identify a downloaded Security Center RPM without installing it
+## Extract only \`.ckl\` files from every \`.tar\` archive into one flat directory
 
-Replace `/path/to/package.rpm` with the actual path to the downloaded RPM. If the distribution download is an archive, use the RPM extracted from that archive.
+Run in the directory containing the TAR archives. Replace \`/path/to/destination\` with your desired output directory.
 
-```bash
-rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE}.%{ARCH}\n' "/path/to/package.rpm"
-```
+\`\`\`bash
+mkdir -p /path/to/destination
 
-This queries the RPM's package metadata. It does not install the package or change the installed Security Center version.
+for f in ./*.tar; do
+    [ -f "$f" ] || continue
+    tar -xf "$f" -C /path/to/destination \
+        --wildcards --no-anchored --transform='s|.*/||' '*.ckl'
+done
+\`\`\`
 
-For the Security Center 6.4.5 intermediate upgrade on RHEL 8, the expected package identity is:
+### Behavior
 
-```text
-SecurityCenter 6.4.5-el8.x86_64
-```
+- Searches each \`.tar\` archive in the **current working directory**.
+- Extracts files ending exactly in \`.ckl\`, not \`.cklb\`.
+- \`--transform='s|.*/||'\` removes archived directory prefixes from extracted filenames, so files are placed **directly in the destination directory**, with **no archive subdirectories**.
+- Keeps the TAR archives unchanged.
+- **Name collision warning:** If multiple archives contain files with the same filename, later extractions can overwrite earlier copies.
+- If an archive contains no matching \`.ckl\` files, GNU tar may report "Not found in archive" for that archive; it does not modify the archive.
 
-Tenable lists the full installer as `SecurityCenter-6.4.5-el8.x86_64.rpm`. A patch intended for an existing 6.4.5 installation is not the full 6.4.5 installer.
+### Optional: list matching archived paths without extracting
 
-**Next step:** Return the actual package identity or the full package title/filename from the download listing. A distribution catalog number alone has not been verified against the Tenable release.
+\`\`\`bash
+for f in ./*.tar; do
+    [ -f "$f" ] || continue
+    printf '\\n%s\\n' "$f"
+    tar -tf "$f" | grep -E '\\.ckl$' || true
+done
+\`\`\`
 
-Identifying the correct RPM does not resolve the earlier failed migration. Recover to a consistent installation before attempting the intermediate upgrade.
-
-### References
-
-- [Tenable Security Center downloads](https://www.tenable.com/downloads/security-center)
-- [RPM query documentation](https://rpm.org/docs/latest/man/rpm.8)
-- [RPM query format documentation](https://rpm.org/docs/latest/man/rpm-queryformat.7.html)
+Uses standard GNU \`tar\` options available on RHEL 8.
