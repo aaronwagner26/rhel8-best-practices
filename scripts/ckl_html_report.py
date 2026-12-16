@@ -264,127 +264,258 @@ def make_yaml(hosts, skipped, warnings, total_files, prefer_mtime):
 
 
 def make_html(hosts, skipped, warnings, total_files, prefer_mtime):
-    all_cks = [ck for cks in hosts.values() for ck in cks]
-    summary = counts(all_open(all_cks))
-    generated = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %Z")
-    policy = "Newest file modification time" if prefer_mtime else "Highest STIG benchmark V/R (file mtime as tie-breaker)"
-    out = ["<!doctype html>", '<html lang="en"><head><meta charset="utf-8">',
-           '<meta name="viewport" content="width=device-width,initial-scale=1">',
-           '<title>CKL Open Findings Report</title>',
-           '''<style>
-:root{color-scheme:light dark;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif}
-*{box-sizing:border-box}body{max-width:1250px;margin:auto;padding:24px;line-height:1.5}
-h1{font-size:1.7rem;margin-bottom:.15rem}h2{font-size:1.25rem;margin-top:2rem}
-.muted{opacity:.78}.mono,td.id{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
-.cat-card td.id{min-width:12ch;white-space:nowrap}
-.pills{display:inline-flex;gap:8px;flex-wrap:wrap}.pill{display:inline-block;padding:2px 9px;border-radius:8px;font-size:.88rem;font-weight:700;border:1px solid}
-.cat1{color:#a71d2a;background:rgba(215,30,48,.09);border-color:#c4474f}
-.cat2{color:#805500;background:rgba(225,174,27,.12);border-color:#b28d3d}
-.cat3{color:#086b94;background:rgba(16,156,191,.10);border-color:#2696b1}
-@media(prefers-color-scheme:dark){.cat1{color:#ff9ca4}.cat2{color:#ffd777}.cat3{color:#95e4ff}}
-.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0}
-input,button{font:inherit;padding:8px 12px;border:1px solid #888;border-radius:7px;background:transparent;color:inherit}
-input{flex:1;min-width:220px}button{cursor:pointer}
-.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.95rem}
-th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #8885;vertical-align:top}
-th{font-size:.83rem;text-transform:uppercase;letter-spacing:.04em}a{color:#176fa5}
-@media(prefers-color-scheme:dark){a{color:#8fd2ff}}
-details{border:1px solid #8886;border-radius:10px;margin:10px 0;overflow:hidden}
-details>summary{cursor:pointer;list-style-position:inside;padding:12px;display:list-item}
-details[open]>summary{border-bottom:1px solid #8885}
-.host-card>summary{font-weight:750;font-size:1.05rem}.host-body{padding:0 14px 12px}
-.benchmark-card{margin:12px 0}.benchmark-card>summary{font-weight:650}
-.cat-card>summary{font-weight:650}.cat-card .table-wrap{padding:0 8px 12px}
-small{font-weight:400;opacity:.8}.summary-line{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-.badge-gap{margin-left:auto}.empty{padding:12px}.foot{margin-top:24px;font-size:.9rem}
-[hidden]{display:none!important}
-</style>''', '</head><body>',
-           '<h1>Open STIG findings</h1>',
-           f'<p class="muted">Generated {html(generated)} · {total_files} CKL files scanned · '
-           f'{len(all_cks)} selected benchmark checklists · {len(skipped)} duplicate checklists excluded</p>',
-           f'<p><span class="pills">{badges(summary)}</span> &nbsp; <strong>Total: {sum(summary.values())} open</strong></p>',
-           f'<p class="muted">Checklist selection: {html(policy)}. Only findings marked <strong>Open</strong> are counted.</p>',
-           '<div class="controls"><input type="search" id="search" placeholder="Filter by host, benchmark, V-ID, or description" '
-           'aria-label="Filter hosts"><button id="expand">Expand all</button><button id="collapse">Collapse all</button></div>',
-           '<h2>Host summary</h2>', '<div class="table-wrap"><table><thead><tr><th>Host / IP</th><th>Benchmarks</th>'
-           '<th>CAT1</th><th>CAT2</th><th>CAT3</th></tr></thead><tbody>']
-    for n, (host, cks) in enumerate(hosts.items()):
-        c = counts(all_open(cks))
-        out.append(f'<tr class="summary-row" data-num="{n}"><td><a href="#host-{n}" data-open-host="host-{n}">{html(host)}</a></td>'
-                   f'<td>{len(cks)}</td><td class="cat1">{c["CAT1"]}</td>'
-                   f'<td class="cat2">{c["CAT2"]}</td><td class="cat3">{c["CAT3"]}</td></tr>')
-    out.extend(['</tbody></table></div>', '<h2>Findings by host and benchmark</h2>',
-                '<p class="muted">Click a host, then a benchmark, then a CAT to expand its finding IDs and descriptions.</p>'])
-    for n, (host, cks) in enumerate(hosts.items()):
-        c = counts(all_open(cks))
-        hostname = next((ck["hostname"] for ck in cks if ck["hostname"] and ck["hostname"].casefold() != host.casefold()), "")
-        secondary = f'<small>({html(hostname)})</small>' if hostname else ""
-        out.append(f'<details class="host-card" id="host-{n}" data-num="{n}"><summary>'
-                   f'<span class="summary-line">{html(host)} {secondary} '
-                   f'<span class="pills badge-gap">{badges(c)}</span></span></summary><div class="host-body">')
-        for ck in cks:
-            c2 = counts(ck["findings"])
-            out.append('<details class="benchmark-card"><summary>'
-                       f'{html(ck["benchmark"])} · <small>{html(revision(ck))} · {html(ck["source"])}</small> '
-                       f'<span class="pills">{badges(c2)}</span></summary><div class="host-body">')
-            for cat in CATS:
-                subset = [f for f in ck["findings"] if f["cat"] == cat]
-                out.append(f'<details class="cat-card"><summary><span class="pill {cat.lower()}">'
-                           f'{cat}: {len(subset)}</span></summary>')
-                if subset:
-                    out.append('<div class="table-wrap"><table><thead><tr><th>STIG ID</th><th>Short description</th></tr></thead><tbody>')
-                    for finding in subset:
-                        out.append(f'<tr><td class="id">{html(finding["id"])}</td><td>{html(finding["title"])}</td></tr>')
-                    out.append('</tbody></table></div>')
-                else:
-                    out.append('<div class="empty muted">No open findings in this category.</div>')
-                out.append('</details>')
-            out.append('</div></details>')
-        out.append('</div></details>')
-    out.append('<h2>Checklist selection and diagnostics</h2>')
-    if skipped:
-        out.append('<details><summary>Excluded older or duplicate checklist files (' + str(len(skipped)) + ')</summary>'
-                   '<div class="table-wrap"><table><thead><tr><th>Host</th><th>Benchmark</th><th>Selected</th><th>Excluded</th></tr></thead><tbody>')
-        for row in skipped:
-            out.append('<tr>' + ''.join(f'<td>{html(value)}</td>' for value in (
-                row['host'], row['benchmark'], row['selected']['source'] + ' (' + revision(row['selected']) + ')',
-                row['excluded']['source'] + ' (' + revision(row['excluded']) + ')')) + '</tr>')
-        out.append('</tbody></table></div></details>')
-    else:
-        out.append('<p class="muted">No duplicate checklists detected.</p>')
-    if warnings:
-        out.append('<details><summary>Warnings (' + str(len(warnings)) + ')</summary><ul>')
-        out.extend(f'<li>{html(warning)}</li>' for warning in warnings)
-        out.append('</ul></details>')
-    out.extend(['<p class="foot muted">The report is self-contained and works offline; source CKLs were not modified. '
-                'A higher STIG benchmark version is not necessarily a later assessment. '
-                'File modification times can change when files are copied. '
-                'Use <span class="mono">--prefer-mtime</span> if that selection policy better matches your workflow.</p>',
-                '''<script>
-const rows=[...document.querySelectorAll('.summary-row')];
-const cards=[...document.querySelectorAll('details.host-card')];
-const search=document.getElementById('search');
-search.addEventListener('input',()=>{
-  const query=search.value.trim().toLowerCase();
-  cards.forEach((card,i)=>{
-    const match=card.textContent.toLowerCase().includes(query);
-    card.hidden=!match;
-    rows[i].hidden=!match;
-  });
-});
-document.querySelectorAll('[data-open-host]').forEach(link=>link.addEventListener('click',()=>{
-  const card=document.getElementById(link.dataset.openHost);
-  if(card)card.open=true;
-}));
-document.getElementById('expand').addEventListener('click',()=>{
-  document.querySelectorAll('details').forEach(d=>{if(!d.hidden)d.open=true;});
-});
-document.getElementById('collapse').addEventListener('click',()=>{
-  document.querySelectorAll('details').forEach(d=>d.open=false);
-});
-</script>''', '</body></html>'])
-    return "\n".join(out) + "\n"
+    """Generate a self-contained, offline, single-table HTML dashboard."""
+    report_hosts = []
+    for host, cks in hosts.items():
+        report_benchmarks = []
+        for index, ck in enumerate(cks):
+            full_name = ck["benchmark"]
+            lower = full_name.casefold()
+            if "red hat" in lower and ("linux 8" in lower or "rhel 8" in lower):
+                short_name = "RHEL 8"
+            elif "apache" in lower or "http server" in lower:
+                short_name = "Apache"
+            elif "firefox" in lower:
+                short_name = "Firefox"
+            else:
+                short_name = full_name if len(full_name) <= 26 else full_name[:25] + "..."
+            report_benchmarks.append({
+                "key": str(index), "name": full_name, "short": short_name,
+                "version": revision(ck), "source": ck["source"],
+                "findings": ck["findings"],
+            })
+        report_hosts.append({
+            "host": host,
+            "hostname": next((c["hostname"] for c in cks if c["hostname"]), ""),
+            "ip": next((c["ip"] for c in cks if c["ip"]), ""),
+            "benchmarks": report_benchmarks,
+        })
 
+    data = {
+        "hosts": report_hosts,
+        "excluded": [
+            {
+                "host": row["host"], "benchmark": row["benchmark"],
+                "kept": row["selected"]["source"],
+                "kept_version": revision(row["selected"]),
+                "ignored": row["excluded"]["source"],
+                "ignored_version": revision(row["excluded"]),
+            } for row in skipped
+        ],
+        "warnings": warnings,
+        "total_files": total_files,
+        "generated": datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %Z"),
+        "policy": ("Newest file modification time" if prefer_mtime
+                   else "Highest benchmark V/R, then file modification time"),
+    }
+    # Prevent CKL-controlled strings from terminating the inline JSON script.
+    payload = (json.dumps(data, ensure_ascii=True)
+               .replace("<", r"\u003c")
+               .replace(">", r"\u003e")
+               .replace("&", r"\u0026"))
+    template = r'''<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CKL Open Findings Report</title>
+<style>
+:root{color-scheme:light;--bg:#f5f7fb;--white:#fff;--line:#dfe5ee;--soft:#f8fafc;--ink:#192535;--muted:#68778c;--accent:#2859a5;--accentbg:#edf4ff;--c1:#b52837;--c1bg:#fff1f1;--c2:#9a6905;--c2bg:#fff6dc;--c3:#127a91;--c3bg:#e7f6fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.47 system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+button,input{font:inherit}button{cursor:pointer}
+.shell{max-width:1510px;margin:0 auto;padding:30px 34px 44px}
+.overline{font-weight:750;letter-spacing:.12em;color:#567196;font-size:11px;text-transform:uppercase}
+h1{font-size:28px;line-height:1.1;letter-spacing:-.04em;margin:8px 0 8px}
+.subtitle{color:var(--muted);font-size:13px;margin:0}
+.overview{margin:25px 0 20px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--white);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.stat{padding:17px 18px;border-right:1px solid #edf0f5}
+.stat:last-child{border:0}.statname{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:750}
+.statvalue{font-size:26px;font-weight:760;margin-top:5px;font-variant-numeric:tabular-nums}
+.cat1{color:var(--c1)}.cat2{color:var(--c2)}.cat3{color:var(--c3)}
+.workspace{display:grid;grid-template-columns:minmax(285px,340px) minmax(0,1fr);gap:17px;align-items:start}
+.panel{background:var(--white);border:1px solid var(--line);border-radius:10px;min-width:0;overflow:hidden}
+.panelhead{padding:20px 18px 11px;display:flex;justify-content:space-between;align-items:center}
+.panelhead h2{font-size:16px;margin:0}.muted{color:var(--muted);font-size:12px}
+.hostsearch{display:block;width:calc(100% - 32px);margin:2px 16px 14px}
+input[type=search]{border:1px solid var(--line);border-radius:7px;padding:9px 10px;background:var(--white);color:var(--ink)}
+input:focus{outline:2px solid #9ab9e1;outline-offset:1px}
+.listhead,.hostrow{display:grid;grid-template-columns:minmax(0,1fr) 34px 34px 34px;gap:7px;align-items:center}
+.listhead{padding:10px 15px;background:var(--soft);font-weight:760;font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);border-block:1px solid #edf0f5}
+.listhead span:not(:first-child){text-align:center}
+.hostlist{padding:5px 8px 10px}
+.hostrow{border:0;border-left:3px solid transparent;background:transparent;border-radius:7px;width:100%;padding:12px 8px;text-align:left;color:var(--ink)}
+.hostrow:hover{background:#f5f8fc}.hostrow.selected{background:var(--accentbg);border-left-color:var(--accent)}
+.hostrow strong{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hostrow small{display:block;color:var(--muted);font-size:11px}
+.num{text-align:center;font-weight:740;font-variant-numeric:tabular-nums}
+.empty{padding:21px;color:var(--muted)}
+.detailhead{padding:22px 22px 18px}
+.eyebrow{color:var(--muted);font-size:10px;font-weight:750;text-transform:uppercase;letter-spacing:.08em}
+.titleline{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.hosttitle{font-size:23px;letter-spacing:-.035em;margin:6px 0}
+.chip{padding:5px 8px;background:var(--soft);border:1px solid var(--line);border-radius:6px;font-size:12px;font-weight:740}
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);padding:0 15px}
+.tab{border:0;background:transparent;color:var(--muted);padding:11px 12px;white-space:nowrap;border-bottom:3px solid transparent;font-size:12px;font-weight:700}
+.tab:hover{color:var(--ink)}.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tabcount{font-size:11px;color:#8d99ab;margin-left:5px}
+.toolbar{padding:17px 18px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.toolbar strong{font-size:15px}
+.filters{padding:0 18px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.rulefilter{flex:1;min-width:190px}
+.catfilters{display:flex;background:var(--soft);border:1px solid var(--line);padding:3px;border-radius:7px;gap:2px}
+.catfilters button{border:0;background:transparent;padding:6px 9px;border-radius:5px;font-size:12px;color:var(--muted);font-weight:720}
+.catfilters button.active{background:var(--white);box-shadow:0 1px 4px #0001;color:var(--ink)}
+.tablescroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{text-align:left;vertical-align:top;padding:10px 17px;border-bottom:1px solid #edf0f5}
+th{background:var(--soft);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.idcol{min-width:115px;width:115px;white-space:nowrap;font-family:Consolas,ui-monospace,monospace;font-weight:740}
+.benchcol{min-width:110px;width:115px;color:#536882}
+.group td{background:var(--soft);font-weight:760;font-size:11px;border-top:1px solid var(--line);padding:9px 17px}
+.catbadge{border-radius:5px;padding:3px 7px;font-weight:800}
+.catbadge.cat1{background:var(--c1bg)}.catbadge.cat2{background:var(--c2bg)}.catbadge.cat3{background:var(--c3bg)}
+.detailfoot{background:var(--soft);color:var(--muted);padding:13px 18px;font-size:11px}
+.auditbar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-top:20px;color:var(--muted);font-size:12px}
+.auditbutton{border:0;background:transparent;color:var(--accent);font-weight:730;padding:5px 0}
+.auditpanel{margin-top:12px;padding:17px;background:var(--white);border:1px solid var(--line);border-radius:9px}
+.auditpanel h3{margin:10px 0 7px;font-size:14px}.auditpanel ul{padding-left:22px;margin:5px 0 15px}
+.auditpanel li{margin:4px 0;overflow-wrap:anywhere}.auditpanel[hidden]{display:none}
+footer{color:var(--muted);font-size:11px;margin-top:22px}
+@media(max-width:1020px){.overview{grid-template-columns:repeat(3,1fr)}.stat:nth-child(3){border:0}.stat:nth-child(-n+3){border-bottom:1px solid var(--line)}.workspace{grid-template-columns:285px minmax(0,1fr)}}
+@media(max-width:730px){.shell{padding:16px 11px}.workspace{grid-template-columns:1fr}.overview{grid-template-columns:repeat(3,minmax(0,1fr))}.stat{padding:12px}.statvalue{font-size:22px}.tabs{padding:0 7px}th,td{padding:9px 11px}.benchcol{display:none}}
+</style></head><body>
+<div class="shell">
+<header><div class="overline">Security compliance / Checklist review</div>
+<h1>CKL open findings</h1><p class="subtitle" id="generated"></p></header>
+<div class="overview" id="overview"></div>
+<div class="workspace">
+<section class="panel" aria-label="Hosts">
+ <div class="panelhead"><h2>Hosts</h2><span class="muted" id="hostcount"></span></div>
+ <input class="hostsearch" id="hostsearch" type="search" placeholder="Filter hostname or IP" aria-label="Filter hosts">
+ <div class="listhead"><span>Host</span><span>CAT1</span><span>CAT2</span><span>CAT3</span></div>
+ <div class="hostlist" id="hostlist"></div>
+</section>
+<section class="panel" aria-label="Findings for selected host">
+ <div class="detailhead"><div class="eyebrow">Selected host</div>
+  <div class="titleline"><h2 class="hosttitle" id="hosttitle"></h2><span class="chip" id="totalopen"></span></div>
+  <div class="muted" id="hostmeta"></div>
+ </div>
+ <nav class="tabs" id="benchtabs" aria-label="STIG benchmarks"></nav>
+ <div class="toolbar"><strong>Open findings</strong><span class="muted" id="showing"></span></div>
+ <div class="filters"><input class="rulefilter" type="search" id="rulefilter" placeholder="Search V-ID or rule description" aria-label="Search findings"><div class="catfilters" id="catfilters"></div></div>
+ <div class="tablescroll"><table aria-label="Selected host open findings"><thead><tr><th class="idcol">STIG ID</th><th>Rule description</th><th class="benchcol">Benchmark</th></tr></thead><tbody id="findingrows"></tbody></table></div>
+ <div class="detailfoot" id="detailfoot"></div>
+</section>
+</div>
+<div class="auditbar"><span id="selectionpolicy"></span><button type="button" class="auditbutton" id="audittoggle" aria-expanded="false">View selected / excluded CKLs</button></div>
+<section class="auditpanel" id="auditpanel" hidden><h3>Selected checklist files</h3><ul id="selectedfiles"></ul><h3>Excluded duplicates</h3><ul id="excludedfiles"></ul><h3>Warnings</h3><ul id="warnings"></ul></section>
+<footer>Offline report generated from CKL files. Source checklists were not modified. No external requests or libraries.</footer>
+</div>
+<script type="application/json" id="report-data">__PAYLOAD__</script>
+<script>
+(function(){
+'use strict';
+var data=JSON.parse(document.getElementById('report-data').textContent);
+var hosts=data.hosts, cats=['CAT1','CAT2','CAT3'];
+var selected=0, benchmark='all', severity='all';
+function byid(id){return document.getElementById(id);}
+function node(tag,cls,value){var n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=String(value);return n;}
+function tally(rows){var result={CAT1:0,CAT2:0,CAT3:0};rows.forEach(function(f){if(result[f.cat]!==undefined)result[f.cat]++;});return result;}
+function items(host,bench){var result=[];host.benchmarks.forEach(function(b){if(bench!=='all'&&b.key!==bench)return;b.findings.forEach(function(f){result.push({cat:f.cat,id:f.id,title:f.title,short:b.short});});});return result;}
+function stat(title,val,cls){var d=node('div','stat');d.appendChild(node('div','statname',title));d.appendChild(node('div','statvalue '+(cls||''),val));return d;}
+function renderOverview(){
+ var rows=[];hosts.forEach(function(h){rows=rows.concat(items(h,'all'));});
+ var c=tally(rows),benchCount=hosts.reduce(function(n,h){return n+h.benchmarks.length;},0);
+ byid('overview').replaceChildren(stat('Hosts',hosts.length),stat('Benchmarks',benchCount),stat('Open findings',rows.length),stat('CAT 1',c.CAT1,'cat1'),stat('CAT 2',c.CAT2,'cat2'),stat('CAT 3',c.CAT3,'cat3'));
+ byid('generated').textContent='Generated '+data.generated+' · '+data.total_files+' CKL files scanned · '+data.excluded.length+' duplicates excluded';
+ byid('selectionpolicy').textContent='Checklist selection: '+data.policy+' · '+data.excluded.length+' duplicates excluded';
+}
+function renderHosts(){
+ var out=byid('hostlist'),term=byid('hostsearch').value.trim().toLowerCase(),visible=0;
+ out.replaceChildren();
+ hosts.forEach(function(h,i){
+   if((h.host+' '+h.hostname+' '+h.ip).toLowerCase().indexOf(term)===-1)return;
+   visible++;
+   var t=tally(items(h,'all')),b=node('button','hostrow'+(i===selected?' selected':''));
+   b.type='button';b.setAttribute('aria-pressed',i===selected?'true':'false');
+   var primary=h.hostname||h.host;
+   var part=node('span');part.appendChild(node('strong','',primary));
+   if(h.host!==primary)part.appendChild(node('small','',h.host));
+   b.appendChild(part);
+   cats.forEach(function(cat){b.appendChild(node('span','num '+cat.toLowerCase(),t[cat]));});
+   b.addEventListener('click',function(){selected=i;benchmark='all';severity='all';byid('rulefilter').value='';renderHosts();renderDetails();});
+   out.appendChild(b);
+ });
+ if(!visible)out.appendChild(node('div','empty','No matching hosts'));
+ byid('hostcount').textContent=visible+' of '+hosts.length;
+}
+function renderTabs(host){
+ var nav=byid('benchtabs');nav.replaceChildren();
+ var options=[{key:'all',short:'All benchmarks',findings:items(host,'all')}];
+ host.benchmarks.forEach(function(b){options.push({key:b.key,short:b.short,findings:b.findings});});
+ options.forEach(function(b){
+   var button=node('button','tab'+(b.key===benchmark?' active':''),b.short+'  '+b.findings.length);
+   button.type='button';button.setAttribute('aria-pressed',b.key===benchmark?'true':'false');
+   button.addEventListener('click',function(){benchmark=b.key;renderDetails();});
+   nav.appendChild(button);
+ });
+}
+function renderCats(){
+ var bar=byid('catfilters');bar.replaceChildren();
+ [{key:'all',text:'All'},{key:'CAT1',text:'CAT1'},{key:'CAT2',text:'CAT2'},{key:'CAT3',text:'CAT3'}].forEach(function(x){
+   var btn=node('button',x.key===severity?'active':'',x.text);
+   btn.type='button';btn.setAttribute('aria-pressed',x.key===severity?'true':'false');
+   btn.addEventListener('click',function(){severity=x.key;renderDetails();});
+   bar.appendChild(btn);
+ });
+}
+function renderTable(host){
+ var body=byid('findingrows');body.replaceChildren();
+ var all=items(host,benchmark),q=byid('rulefilter').value.toLowerCase().trim();
+ var visible=all.filter(function(f){return (severity==='all'||f.cat===severity)&&(f.id+' '+f.title+' '+f.short).toLowerCase().indexOf(q)!==-1;});
+ byid('showing').textContent=visible.length+' of '+all.length+' findings';
+ cats.forEach(function(cat){
+   var matches=visible.filter(function(f){return f.cat===cat;});
+   if(!matches.length)return;
+   var heading=node('tr','group'),td=node('td');td.colSpan=3;
+   td.appendChild(node('span','catbadge '+cat.toLowerCase(),cat));
+   td.appendChild(document.createTextNode('  '+matches.length+' open finding'+(matches.length===1?'':'s')));
+   heading.appendChild(td);body.appendChild(heading);
+   matches.forEach(function(f){
+     var row=node('tr');row.appendChild(node('td','idcol',f.id));row.appendChild(node('td','',f.title));row.appendChild(node('td','benchcol',f.short));body.appendChild(row);
+   });
+ });
+ if(!visible.length){var row=node('tr'),cell=node('td','empty','No findings match the selected filters.');cell.colSpan=3;row.appendChild(cell);body.appendChild(row);}
+}
+function renderDetails(){
+ if(!hosts.length){byid('hosttitle').textContent='No valid checklists';byid('totalopen').textContent='0 open';byid('hostmeta').textContent='Review parsing warnings below.';byid('benchtabs').replaceChildren();byid('catfilters').replaceChildren();byid('findingrows').replaceChildren();byid('showing').textContent='0 findings';byid('detailfoot').textContent='No data';return;}
+ var h=hosts[selected],all=items(h,'all'),name=h.hostname||h.host;
+ byid('hosttitle').textContent=name;byid('totalopen').textContent=all.length+' open';
+ byid('hostmeta').textContent=(h.ip||h.host)+' · '+h.benchmarks.length+' STIG benchmarks';
+ renderTabs(h);renderCats();renderTable(h);
+ byid('detailfoot').textContent=h.benchmarks.length+' selected checklists for this host · See selection details below';
+}
+function audit(){
+ var chosen=byid('selectedfiles'),excluded=byid('excludedfiles'),warning=byid('warnings');
+ function add(list,str){list.appendChild(node('li','',str));}
+ hosts.forEach(function(h){h.benchmarks.forEach(function(b){add(chosen,h.host+' · '+b.name+' · '+b.version+' · '+b.source);});});
+ if(!chosen.children.length)add(chosen,'No valid checklists.');
+ data.excluded.forEach(function(s){add(excluded,s.host+' · '+s.benchmark+' · kept '+s.kept+' ('+s.kept_version+'), excluded '+s.ignored+' ('+s.ignored_version+')');});
+ if(!excluded.children.length)add(excluded,'No duplicate checklists.');
+ data.warnings.forEach(function(w){add(warning,w);});
+ if(!warning.children.length)add(warning,'No warnings.');
+}
+byid('hostsearch').addEventListener('input',renderHosts);
+byid('rulefilter').addEventListener('input',function(){if(hosts.length)renderTable(hosts[selected]);});
+byid('audittoggle').addEventListener('click',function(){
+ var panel=byid('auditpanel');panel.hidden=!panel.hidden;
+ this.setAttribute('aria-expanded',panel.hidden?'false':'true');
+ this.textContent=panel.hidden?'View selected / excluded CKLs':'Hide checklist selection details';
+});
+renderOverview();renderHosts();renderDetails();audit();
+})();
+</script></body></html>
+'''
+    return template.replace("__PAYLOAD__", payload)
 
 def atomic_write(path, content, uid, gid):
     # mkstemp creates mode 0600; atomic replacement avoids following any old symlink.
