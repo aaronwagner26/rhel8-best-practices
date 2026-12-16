@@ -1,0 +1,38 @@
+---
+# Basic Ansible runner for RHEL 8 STIG remediation commands.
+# Change ONLY the Bash commands inside the "ansible.builtin.shell: |" block.
+#
+# Example invocation from your Ansible control node:
+# ansible-playbook -i '192.0.2.10,192.0.2.11,' -u YOUR_SSH_USER -K docs/RHEL8_BASH_COMMAND_RUNNER.yml
+# -K asks for a sudo/become password. Add -k if SSH itself requires a password.
+# Use an IP inventory with a trailing comma; it is a host list, not a filename.
+#
+# WARNING: The V-272484 example below overwrites /etc/sudoers.d/admins.
+# Check for existing contents on target systems before using this example.
+
+- name: Run a Bash command as root on selected RHEL 8 hosts
+  hosts: all
+  gather_facts: false
+  become: true
+  become_user: root
+
+  tasks:
+    - name: Run selected Bash commands
+      ansible.builtin.shell: |
+        # REPLACE THE COMMANDS BELOW FOR YOUR NEXT STIG FIX.
+        set -e
+
+        # V-272484: sudo SELinux context for the admins group
+        cat > /etc/sudoers.d/admins <<'EOF'
+        # FreeIPA group designated to administer this VM.
+        %admins ALL=(root) TYPE=sysadm_t ROLE=sysadm_r ALL
+
+        # Uncomment only if vmadmin is also a designated local administrator.
+        # user ALL=(root) TYPE=sysadm_t ROLE=sysadm_r ALL
+        EOF
+
+        chown root:root /etc/sudoers.d/admins
+        chmod 0440 /etc/sudoers.d/admins
+        visudo -c
+      args:
+        executable: /bin/bash
