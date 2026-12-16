@@ -121,6 +121,28 @@ def open_findings(istig, source, warnings):
     return sorted(result.values(), key=key)
 
 
+def checklist_entries(istig):
+    """Preserve all checklist rule statuses for historical comparisons."""
+    entries = {}
+    for vuln in istig.findall("./VULN"):
+        values = {}
+        for datum in vuln.findall("./STIG_DATA"):
+            key = (datum.findtext("VULN_ATTRIBUTE") or "").strip().casefold()
+            if key:
+                values[key] = (datum.findtext("ATTRIBUTE_DATA") or "").strip()
+        vuln_id = values.get("vuln_num") or values.get("rule_ver")
+        if not vuln_id:
+            continue
+        severity = cat_name(vuln.findtext("SEVERITY_OVERRIDE")) or cat_name(values.get("severity"))
+        title = values.get("rule_title") or values.get("group_title") or "Description unavailable"
+        entries[vuln_id] = {
+            "id": vuln_id, "title": " ".join(title.split()),
+            "cat": severity or "Unknown",
+            "status": (vuln.findtext("STATUS") or "").strip(),
+        }
+    return list(entries.values())
+
+
 def load_checklists(folder):
     records, warnings = [], []
     paths = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.casefold() == ".ckl")
@@ -156,6 +178,7 @@ def load_checklists(folder):
                 "host": host, "ip": ip, "hostname": name, "benchmark": title,
                 "benchmark_id": stig_id, "identity": identity, "version": version,
                 "release": release, "source": source, "mtime_ns": mtime_ns,
+                "entries": checklist_entries(istig),
                 "findings": open_findings(istig, source, warnings),
             })
     return records, warnings, len(paths)
@@ -186,6 +209,14 @@ def select_newest(records, prefer_mtime=False):
                 return (ck["mtime_ns"], version, release, ck["source"].casefold())
             return (version, release, ck["mtime_ns"], ck["source"].casefold())
         chosen = max(group, key=sort_key)
+        chosen["history"] = [
+            {
+                "source": ck["source"], "version": ck["version"], "release": ck["release"],
+                "mtime_ns": ck["mtime_ns"], "entries": ck["entries"],
+                "findings": ck["findings"], "selected": ck is chosen,
+            }
+            for ck in sorted(group, key=lambda item: (item["mtime_ns"], item["source"].casefold()))
+        ]
         selected.append(chosen)
         for ck in group:
             if ck is not chosen:
@@ -245,6 +276,18 @@ def make_yaml(hosts, skipped, warnings, total_files, prefer_mtime):
                     for f in hits:
                         text.extend([f"            - stig_id: {quoted(f['id'])}",
                                      f"              description: {quoted(f['title'])}"])
+            text.append("        history:")
+            for snapshot in ck.get("history", []):
+                modified = datetime.fromtimestamp(
+                    snapshot["mtime_ns"] / 1000000000
+                ).astimezone().isoformat(timespec="seconds")
+                text.extend([
+                    f"          - file: {quoted(snapshot['source'])}",
+                    f"            modified: {quoted(modified)}",
+                    f"            version: {quoted(revision(snapshot))}",
+                    f"            selected_for_current: {str(snapshot['selected']).lower()}",
+                    f"            open: {formatted_counts(counts(snapshot['findings']))}",
+                ])
     text.append("excluded_duplicates:")
     if not skipped:
         text[-1] = "excluded_duplicates: []"
@@ -283,6 +326,19 @@ def make_html(hosts, skipped, warnings, total_files, prefer_mtime):
                 "key": str(index), "name": full_name, "short": short_name,
                 "version": revision(ck), "source": ck["source"],
                 "findings": ck["findings"],
+                "history": [
+                    {
+                        "source": snapshot["source"],
+                        "version": revision(snapshot),
+                        "modified": datetime.fromtimestamp(
+                            snapshot["mtime_ns"] / 1000000000
+                        ).astimezone().isoformat(timespec="seconds"),
+                        "selected": snapshot["selected"],
+                        "counts": counts(snapshot["findings"]),
+                        "entries": snapshot["entries"],
+                    }
+                    for snapshot in ck.get("history", [])
+                ],
             })
         report_hosts.append({
             "host": host,
