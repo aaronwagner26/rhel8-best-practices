@@ -276,6 +276,7 @@ def make_html(hosts, skipped, warnings, total_files, prefer_mtime):
 *{box-sizing:border-box}body{max-width:1250px;margin:auto;padding:24px;line-height:1.5}
 h1{font-size:1.7rem;margin-bottom:.15rem}h2{font-size:1.25rem;margin-top:2rem}
 .muted{opacity:.78}.mono,td.id{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.cat-card td.id{min-width:12ch;white-space:nowrap}
 .pills{display:inline-flex;gap:8px;flex-wrap:wrap}.pill{display:inline-block;padding:2px 9px;border-radius:8px;font-size:.88rem;font-weight:700;border:1px solid}
 .cat1{color:#a71d2a;background:rgba(215,30,48,.09);border-color:#c4474f}
 .cat2{color:#805500;background:rgba(225,174,27,.12);border-color:#b28d3d}
