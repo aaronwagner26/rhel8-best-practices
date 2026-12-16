@@ -4,6 +4,7 @@ Short, copyable remediations organized by vulnerability ID. Commands are intende
 
 ## Index
 
+- [V-230264 — RHEL-08-010370: repository GPG checks](#v-230264--rhel-08-010370)
 - [V-272484 — RHEL-08-010455: sudo SELinux administrator context](#v-272484--rhel-08-010455)
 
 ---
@@ -54,3 +55,45 @@ visudo -c
 
 - [RHEL-08-010455 / V-272484: STIG description and fix](https://stigaview.com/products/rhel8/v2r9/RHEL-08-010455/)
 - [Red Hat Enterprise Linux 8: Confining an administrator with sudo and sysadm_r](https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/8/html/using_selinux/managing-confined-and-unconfined-users_using-selinux)
+
+---
+
+## V-230264 — RHEL-08-010370
+
+**Severity:** CAT I
+
+**Requirement:** Verify RPM package signatures for software installed from configured repositories.
+
+**Status:** Pending validation on target RHEL 8 hosts.
+
+### Remediation (run as root)
+
+Only edits existing, active `gpgcheck=0` entries in top-level `*.repo` files. Handles spaces around `=` and preserves the rest of each line, including optional trailing comments.
+
+```bash
+# V-230264 - Enable GPG checks in *.repo files
+find /etc/yum.repos.d -maxdepth 1 -type f -name '*.repo' \
+  -exec sed -i -E 's/^([[:space:]]*gpgcheck[[:space:]]*=[[:space:]]*)0([[:space:]]*(#.*)?)$/\11\2/' {} +
+```
+
+### Verification
+
+```bash
+# Show configured GPG checks in repo files
+grep -HnE '^[[:space:]]*gpgcheck[[:space:]]*=' /etc/yum.repos.d/*.repo
+
+# Look for any remaining active gpgcheck=0 lines
+grep -HnE '^[[:space:]]*gpgcheck[[:space:]]*=[[:space:]]*0([[:space:]]*(#.*)?)$' /etc/yum.repos.d/*.repo || true
+```
+
+### Notes
+
+- This command **does not add** missing `gpgcheck` settings or enable commented-out settings. Those must be evaluated separately under the STIG check.
+- This command does not change the global `/etc/dnf/dnf.conf` setting, which has its own potential implications for package signature verification.
+- Ensure configured repositories provide the appropriate trusted GPG keys; merely setting `gpgcheck=1` does not install/import keys. RPM installs from repositories with missing keys may fail until trust is configured.
+- A successful rerun does not create duplicate settings, but `sed -i` can still update the file timestamp even if no values needed changing. Repository management tools may regenerate files later.
+
+### References
+
+- [DISA RHEL 8 STIG V-230264 / RHEL-08-010370](https://stigui.com/stigs/RHEL_8_STIG/groups/V-230264)
+- [OpenSCAP RHEL 8 STIG guidance](https://static.open-scap.org/ssg-guides/ssg-rhel8-guide-stig.html)
