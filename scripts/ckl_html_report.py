@@ -3,7 +3,7 @@
 
 Requires Python 3 standard library only. Reads *.ckl from --input-dir (default .).
 Keeps only the newest CKL per host + benchmark (by STIG V/R; mtime on ties).
-Saves reports owned by UID/GID 1000 when run as root.
+Saves both HTML and YAML to the current directory and UID home/ckl-reports.\nReports are owned by UID/GID 1000 when run as root.
 """
 
 import argparse
@@ -447,7 +447,7 @@ def print_console(hosts, skipped, warnings, total_files, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--input-dir', type=Path, default=Path('.'), help='Directory holding CKLs (default: current directory)')
-    parser.add_argument('--output-dir', type=Path, help='Destination for HTML and YAML (default: UID home/ckl-reports)')
+    parser.add_argument('--output-dir', type=Path, help='Additional HTML and YAML destination besides current directory (default: UID home/ckl-reports)')
     parser.add_argument('--uid', type=int, default=1000, help='Report owner UID when running as root (default: 1000)')
     parser.add_argument('--gid', type=int, default=1000, help='Report group GID when running as root (default: 1000)')
     parser.add_argument('--prefer-mtime', action='store_true', help='Prefer newest file modification time over STIG V/R when duplicates exist')
@@ -466,19 +466,30 @@ def main():
     selected, skipped, notes = select_newest(records, args.prefer_mtime)
     warnings.extend(notes)
     hosts = make_hosts(selected)
-    out_dir = args.output_dir or default_out_dir(args.uid)
-    existed = out_dir.exists()
-    out_dir.mkdir(mode=0o750, parents=True, exist_ok=True)
-    if not existed and os.geteuid() == 0:
-        os.chown(out_dir, args.uid, args.gid)
-    try:
-        atomic_write(out_dir / 'ckl_report.html', make_html(hosts, skipped, warnings, total_files, args.prefer_mtime), args.uid, args.gid)
-        atomic_write(out_dir / 'ckl_summary.yaml', make_yaml(hosts, skipped, warnings, total_files, args.prefer_mtime), args.uid, args.gid)
-    except (OSError, PermissionError) as exc:
-        parser.exit(1, f'Cannot save report: {exc}\n')
+    # Always save a copy in the working directory, in addition to the
+    # SFTP-accessible output directory. If both resolve to the same place,
+    # write each report only once.
+    out_dir = (args.output_dir or default_out_dir(args.uid)).resolve()
+    current_dir = Path.cwd().resolve()
+    destinations = list(dict.fromkeys((current_dir, out_dir)))
+    html_report = make_html(hosts, skipped, warnings, total_files, args.prefer_mtime)
+    yaml_report = make_yaml(hosts, skipped, warnings, total_files, args.prefer_mtime)
+    for directory in destinations:
+        try:
+            existed = directory.exists()
+            directory.mkdir(mode=0o750, parents=True, exist_ok=True)
+            if not existed and os.geteuid() == 0:
+                os.chown(directory, args.uid, args.gid)
+            atomic_write(directory / 'ckl_report.html', html_report, args.uid, args.gid)
+            atomic_write(directory / 'ckl_summary.yaml', yaml_report, args.uid, args.gid)
+        except OSError as exc:
+            parser.exit(1, f'Cannot save reports in {directory}: {exc}\n')
     print_console(hosts, skipped, warnings, total_files, args)
-    print(f'\nHTML: { (out_dir / "ckl_report.html").resolve() }')
-    print(f'YAML: { (out_dir / "ckl_summary.yaml").resolve() }')
+    for directory in destinations:
+        label = 'Current directory' if directory == current_dir else 'SFTP/output directory'
+        print(f'\n{label}:')
+        print(f'  HTML: {directory / "ckl_report.html"}')
+        print(f'  YAML: {directory / "ckl_summary.yaml"}')
     if os.geteuid() == 0:
         print(f'Output ownership: {args.uid}:{args.gid} (permissions 0600)')
     else:
