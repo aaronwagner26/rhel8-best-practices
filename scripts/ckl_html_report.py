@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline CKL findings report: colored terminal summary, YAML, and expandable HTML.
+"""Offline CKL findings report: colored terminal summary, YAML, and HTML history.
 
 Requires Python 3 standard library only. Reads *.ckl from --input-dir (default .).
 Keeps only the newest CKL per host + benchmark (by STIG V/R; mtime on ties).
@@ -372,7 +372,7 @@ def make_html(hosts, skipped, warnings, total_files, prefer_mtime):
     template = r'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CKL Open Findings Report</title>
+<title>CKL Findings &amp; History Report</title>
 <style>
 :root{color-scheme:light;--bg:#f5f7fb;--white:#fff;--line:#dfe5ee;--soft:#f8fafc;--ink:#192535;--muted:#68778c;--accent:#2859a5;--accentbg:#edf4ff;--c1:#b52837;--c1bg:#fff1f1;--c2:#9a6905;--c2bg:#fff6dc;--c3:#127a91;--c3bg:#e7f6fa}
 *{box-sizing:border-box}
@@ -480,7 +480,7 @@ select{font:inherit;border:1px solid var(--line);background:var(--white);color:v
 </style></head><body>
 <div class="shell">
 <header><div class="overline">Security compliance / Checklist review</div>
-<h1>CKL open findings</h1><p class="subtitle" id="generated"></p></header>
+<h1>CKL findings &amp; history</h1><p class="subtitle" id="generated"></p></header>
 <div class="overview" id="overview"></div>
 <div class="workspace">
 <section class="panel" aria-label="Hosts">
