@@ -377,6 +377,7 @@ def make_html(hosts, skipped, warnings, total_files, prefer_mtime):
 <style>
 :root{color-scheme:light;--bg:#f5f7fb;--white:#fff;--line:#dfe5ee;--soft:#f8fafc;--ink:#192535;--muted:#68778c;--accent:#2859a5;--accentbg:#edf4ff;--c1:#b52837;--c1bg:#fff1f1;--c2:#9a6905;--c2bg:#fff6dc;--c3:#127a91;--c3bg:#e7f6fa}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.47 system-ui,-apple-system,Segoe UI,Arial,sans-serif}
 button,input{font:inherit}button{cursor:pointer}
 .shell{max-width:1510px;margin:0 auto;padding:30px 34px 44px}
