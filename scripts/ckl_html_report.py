@@ -455,6 +455,9 @@ footer{color:var(--muted);font-size:11px;margin-top:22px}
 .history-top{display:flex;justify-content:space-between;align-items:end;gap:15px;flex-wrap:wrap}
 .history-top h3{margin:4px 0;font-size:17px}
 .history-top p{margin:0;color:var(--muted);font-size:12px}
+.history-nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:13px}
+.history-nav button{border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:var(--white);color:var(--accent);font-weight:700;font-size:12px}
+.history-nav button:disabled{opacity:.42;cursor:not-allowed}
 .form-label{color:var(--muted);display:block;font-size:10px;font-weight:760;text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px}
 select{font:inherit;border:1px solid var(--line);background:var(--white);color:var(--ink);border-radius:7px;padding:8px;max-width:100%}
 .timeline-title{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:20px 0 4px}
@@ -521,8 +524,13 @@ select{font:inherit;border:1px solid var(--line);background:var(--white);color:v
   <div class="history-inner">
    <div class="history-top">
     <div><div class="eyebrow">Review changes over time</div><h3>Checklist history</h3>
-     <p>Choose a benchmark and compare two CKL snapshots.</p></div>
-    <div><label class="form-label" for="historyBenchmark">STIG benchmark</label><select id="historyBenchmark"></select></div>
+     <p>Choose a benchmark once; it stays selected as you move between hosts.</p></div>
+    <div><label class="form-label" for="historyBenchmark">STIG benchmark · all hosts</label><select id="historyBenchmark"></select></div>
+   </div>
+   <div class="history-nav">
+    <button type="button" id="historyPrevHost">&#8592; Previous host</button>
+    <span class="muted" id="historyHostPosition"></span>
+    <button type="button" id="historyNextHost">Next host &#8594;</button>
    </div>
    <div class="timeline-title"><strong>Open findings over time</strong><span class="muted">CKL file modification dates, not verified scan dates</span></div>
    <div class="timeline" id="historyTimeline" aria-label="Checklist timeline"></div>
@@ -749,15 +757,41 @@ function resetComparison(){
 }
 function changeBenchForHost(){
  if(!hosts.length||selected<0)return;
- var host=hosts[selected];
+ var options=matchingBenchmarks(hosts[selected]);
  if(lastHistoryHost!==selected){
-  historyBenchmarkKey=null;
+  // Benchmark keys are local indexes; carry the global benchmark identity,
+  // not the previous host's key, when switching hosts.
+  var preferred=options.find(function(b){return b.scope_key===globalBenchmark;});
+  historyBenchmarkKey=(preferred||options[0]||{}).key||null;
   lastHistoryHost=selected;
- }
- if(!matchingBenchmarks(host).some(function(b){return b.key===historyBenchmarkKey;})){
-  historyBenchmarkKey=matchingBenchmarks(host).length?matchingBenchmarks(host)[0].key:null;
+  resetComparison();
+ }else if(!options.some(function(b){return b.key===historyBenchmarkKey;})){
+  historyBenchmarkKey=options.length?options[0].key:null;
   resetComparison();
  }
+}
+function navigableHostIndices(){
+ var query=byid('hostsearch').value.trim().toLowerCase();
+ return hosts.reduce(function(result,host,i){
+  if(!matchingBenchmarks(host).length)return result;
+  if((host.host+' '+host.hostname+' '+host.ip).toLowerCase().indexOf(query)!==-1)result.push(i);
+  return result;
+ },[]);
+}
+function updateHistoryNavigation(){
+ var indices=navigableHostIndices(),position=indices.indexOf(selected);
+ byid('historyPrevHost').disabled=position<=0;
+ byid('historyNextHost').disabled=position<0||position>=indices.length-1;
+ byid('historyHostPosition').textContent=position>=0?
+  'Host '+(position+1)+' of '+indices.length:
+  'Select a host ('+indices.length+' matching)';
+}
+function moveHistoryHost(direction){
+ var indices=navigableHostIndices(),position=indices.indexOf(selected);
+ if(position<0||!Number.isInteger(indices[position+direction]))return;
+ selected=indices[position+direction];
+ benchmark='all';severity='all';byid('rulefilter').value='';
+ renderHosts();renderDetails();
 }
 function displaySnapshotDate(s){
  if(!s||!s.modified)return 'Unknown date';
@@ -789,6 +823,7 @@ function buildHistoricalDiff(arr){
  return result;
 }
 function renderHistory(){
+ updateHistoryNavigation();
  if(!hosts.length||selected<0){
   byid('historyTimeline').replaceChildren(node('div','empty',selected<0?
    'Select an individual host from the left to compare its checklist history.':'No usable CKLs loaded.'));
@@ -914,8 +949,19 @@ byid('modeHistory').addEventListener('click',function(){
  setReportMode('history');
 });
 byid('historyBenchmark').addEventListener('change',function(){
- historyBenchmarkKey=this.value;resetComparison();renderHistory();
+ if(selected<0)return;
+ var choice=hosts[selected].benchmarks.find(function(b){return b.key===this.value;},this);
+ if(!choice)return;
+ // The History benchmark selector is a persistent all-host benchmark filter.
+ globalBenchmark=choice.scope_key;
+ byid('globalBenchmark').value=globalBenchmark;
+ historyBenchmarkKey=choice.key;
+ lastHistoryHost=selected;
+ resetComparison();
+ renderOverview();renderHosts();renderDetails();
 });
+byid('historyPrevHost').addEventListener('click',function(){moveHistoryHost(-1);});
+byid('historyNextHost').addEventListener('click',function(){moveHistoryHost(1);});
 byid('olderSelect').addEventListener('change',function(){
  previousIndex=Number(this.value);
  var arr=selectedHistory();
@@ -930,12 +976,19 @@ byid('newerSelect').addEventListener('change',function(){
 });
 
 byid('globalBenchmark').addEventListener('change',function(){
- globalBenchmark=this.value;selected=-1;benchmark='all';severity='all';
- historyBenchmarkKey=null;lastHistoryHost=-1;
+ globalBenchmark=this.value;
+ // Preserve host focus in History when the host has the chosen benchmark.
+ var keepHost=reportMode==='history'&&selected>=0&&
+  matchingBenchmarks(hosts[selected]).length>0;
+ if(!keepHost)selected=-1;
+ benchmark='all';severity='all';historyBenchmarkKey=null;lastHistoryHost=-1;
  byid('rulefilter').value='';
  renderOverview();renderHosts();renderDetails();
 });
-byid('hostsearch').addEventListener('input',renderHosts);
+byid('hostsearch').addEventListener('input',function(){
+ renderHosts();
+ if(reportMode==='history')updateHistoryNavigation();
+});
 byid('rulefilter').addEventListener('input',function(){if(hosts.length)renderTable();});
 byid('audittoggle').addEventListener('click',function(){
  var panel=byid('auditpanel');panel.hidden=!panel.hidden;
