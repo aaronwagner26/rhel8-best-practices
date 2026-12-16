@@ -3,7 +3,8 @@
 
 Requires Python 3 standard library only. Reads *.ckl from --input-dir (default .).
 Keeps only the newest CKL per host + benchmark (by STIG V/R; mtime on ties).
-Saves both HTML and YAML to the current directory and UID home/ckl-reports.\nReports are owned by UID/GID 1000 when run as root.
+Saves both HTML and YAML to the current directory and UID home/ckl-reports.
+Reports are owned by UID/GID 1000 when run as root.
 """
 
 import argparse
