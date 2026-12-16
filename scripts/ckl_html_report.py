@@ -510,10 +510,51 @@ select{font:inherit;border:1px solid var(--line);background:var(--white);color:v
 .pop-assetip{font-family:ui-monospace,Consolas,monospace;color:var(--muted);font-size:11px;margin-top:3px}
 .pop-foot{padding:10px 15px;font-size:10.5px;color:var(--muted);background:var(--soft);border-top:1px solid var(--line)}
 @media(max-width:730px){.assetcol{min-width:103px;width:103px}.assetcount{padding:4px 6px}.pop-list{max-height:220px}}
+
+/* Color variables used for a self-contained, offline light/dark mode. */
+:root{--divider:#edf0f5;--hover:#f5f8fc;--benchtext:#536882;--shadow:0 14px 40px rgba(20,36,60,.20)}
+:root[data-theme="dark"]{
+ color-scheme:dark;
+ --bg:#0b1422;--white:#131f30;--soft:#19283b;--line:#304157;
+ --divider:#25374b;--ink:#eaf2fb;--muted:#9fb1c6;--accent:#9abfff;
+ --accentbg:#203953;--hover:#1e3046;--benchtext:#a2b7d0;
+ --c1:#ff9ea5;--c1bg:#4b242f;--c2:#f4ce76;--c2bg:#433820;
+ --c3:#91d8e9;--c3bg:#184451;--shadow:0 15px 50px rgba(0,0,0,.45)
+}
+header{display:flex;align-items:flex-start;justify-content:space-between;gap:18px}
+.theme-toggle{display:inline-flex;align-items:center;gap:9px;white-space:nowrap;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--white);color:var(--ink);font-weight:690;font-size:12px}
+.theme-toggle:hover,.theme-toggle:focus-visible{background:var(--hover)}
+.theme-toggle svg{height:16px;width:16px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+:root[data-theme="dark"] .overline{color:#b7c7dd}
+:root[data-theme="dark"] .stat{border-right-color:var(--divider)}
+:root[data-theme="dark"] .listhead{border-color:var(--divider)}
+:root[data-theme="dark"] .hostrow:hover{background:var(--hover)}
+:root[data-theme="dark"] .tabcount{color:#aabbd0}
+:root[data-theme="dark"] th,:root[data-theme="dark"] td{border-bottom-color:var(--divider)}
+:root[data-theme="dark"] .benchcol{color:var(--benchtext)}
+:root[data-theme="dark"] .mode-tabs{background:var(--soft)}
+:root[data-theme="dark"] .timepoint:hover{background:var(--hover)}
+:root[data-theme="dark"] .timepoint.active{border-color:#6283ac}
+:root[data-theme="dark"] .timepoint .dot{background:var(--white)}
+:root[data-theme="dark"] .timepoint .meter{background:#2d4055}
+:root[data-theme="dark"] .change-filters button.active{border-color:var(--accent)}
+:root[data-theme="dark"] .change-stat.closed strong{color:#9ad8b7}
+:root[data-theme="dark"] .change-stat.persist strong{color:#aac5ed}
+:root[data-theme="dark"] .change-stat.missing strong{color:#f2d58a}
+:root[data-theme="dark"] .statuschip.closed{background:#204537;color:#9ad8b7}
+:root[data-theme="dark"] .statuschip.persist{background:#29415b;color:#a9c3ed}
+:root[data-theme="dark"] .statuschip.missing{background:#443721;color:#f2d58a}
+:root[data-theme="dark"] .asset-popover{box-shadow:var(--shadow)}
+:root[data-theme="dark"] input,:root[data-theme="dark"] select{color:var(--ink);background:var(--white)}
+@media(max-width:730px){header{flex-wrap:wrap}.theme-toggle{padding:7px 10px}}
 </style></head><body>
 <div class="shell">
-<header><div class="overline">Security compliance / Checklist review</div>
-<h1>CKL findings &amp; history</h1><p class="subtitle" id="generated"></p></header>
+<header><div><div class="overline">Security compliance / Checklist review</div>
+<h1>CKL findings &amp; history</h1><p class="subtitle" id="generated"></p></div>
+<button type="button" id="themeToggle" class="theme-toggle" aria-label="Switch to dark mode" aria-pressed="false">
+ <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.4A8.5 8.5 0 0 1 8.6 4 8.5 8.5 0 1 0 20 15.4Z"/></svg>
+ <span id="themeToggleLabel">Dark mode</span>
+</button></header>
 <div class="scope-controls">
  <div><label class="form-label" for="globalBenchmark">Benchmark across all hosts</label><select id="globalBenchmark" aria-label="Filter every host by STIG benchmark"></select></div>
  <div class="scope-note" id="scopeHint">Use All hosts to see combined findings for the selected benchmark.</div>
@@ -1121,6 +1162,35 @@ byid('audittoggle').addEventListener('click',function(){
  this.setAttribute('aria-expanded',panel.hidden?'false':'true');
  this.textContent=panel.hidden?'View selected / excluded CKLs':'Hide checklist selection details';
 });
+// Theme selection stays on the local machine, with no network dependency.
+function setTheme(theme){
+ var dark=theme==='dark';
+ document.documentElement.dataset.theme=dark?'dark':'light';
+ byid('themeToggle').setAttribute('aria-pressed',String(dark));
+ byid('themeToggle').setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode');
+ byid('themeToggleLabel').textContent=dark?'Light mode':'Dark mode';
+ try{localStorage.setItem('cklReportTheme',dark?'dark':'light');}catch(e){/* storage may be blocked for file:// */}
+}
+var savedTheme='light';
+try{savedTheme=localStorage.getItem('cklReportTheme')||'light';}catch(e){}
+setTheme(savedTheme==='dark'?'dark':'light');
+byid('themeToggle').addEventListener('click',function(){
+ setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+});
+byid('popClose').addEventListener('click',function(){
+ var anchor=popupAnchor;closeAssetPopup();
+ if(anchor&&anchor.isConnected)anchor.focus();
+});
+byid('assetPopover').addEventListener('mouseenter',clearPopupTimer);
+byid('assetPopover').addEventListener('mouseleave',schedulePopupClose);
+document.addEventListener('pointerdown',function(e){
+ if(popupAnchor&&!byid('assetPopover').contains(e.target)&&!popupAnchor.contains(e.target))closeAssetPopup();
+});
+document.addEventListener('keydown',function(e){
+ if(e.key==='Escape'&&popupAnchor){var anchor=popupAnchor;closeAssetPopup();if(anchor&&anchor.isConnected)anchor.focus();}
+});
+window.addEventListener('resize',positionAssetPopup);
+window.addEventListener('scroll',positionAssetPopup,true);
 renderGlobalBenchmarkOptions();renderOverview();renderHosts();renderDetails();audit();
 })();
 </script></body></html>
