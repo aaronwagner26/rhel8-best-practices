@@ -1,85 +1,59 @@
 # Latest commands
 
-## Summarize OPEN findings in CKL files (CAT1 / CAT2 / CAT3)
+## CKL findings: expandable HTML, terminal summary, and hierarchical YAML
 
-From the directory containing the `.ckl` files, paste the command below. It identifies each host by `HOST_IP` (or `HOST_NAME` if unavailable), totals only `Open` vulnerabilities by category, displays one line per host, and writes `ckl_summary.yaml` for editor-friendly syntax highlighting. Terminal colors appear when output is sent to an interactive terminal.
+Use from the directory containing your `.ckl` files. Only findings with status **Open** are included. Requires Python 3 standard library only (no third-party packages, browser on the server, or web server).
 
-**Reusable script:** [scripts/ckl_open_findings_summary.sh](scripts/ckl_open_findings_summary.sh) — call it from a directory containing CKLs with `bash /path/to/rhel8-best-practices/scripts/ckl_open_findings_summary.sh`.
-
-### Copy-and-paste command
+### Run (terminal summary plus both report files)
 
 ```bash
-python3 - <<'PY'
-from pathlib import Path
-from collections import defaultdict
-import xml.etree.ElementTree as ET
-import json
-import sys
-
-results = defaultdict(lambda: [0, 0, 0])
-files = sorted(f for f in Path(".").iterdir()
-               if f.is_file() and f.suffix.lower() == ".ckl")
-
-if not files:
-    sys.exit("No .ckl files found in the current directory.")
-
-for file in files:
-    try:
-        root = ET.parse(file).getroot()
-    except (ET.ParseError, OSError) as e:
-        print(f"ERROR: {file}: {e}", file=sys.stderr)
-        continue
-
-    ip = (root.findtext(".//ASSET/HOST_IP") or "").strip()
-    name = (root.findtext(".//ASSET/HOST_NAME") or "").strip()
-    host = ip if ip not in ("", "0.0.0.0") else (name or file.stem)
-    counts = results[host]
-
-    for vuln in root.findall(".//VULN"):
-        if (vuln.findtext("STATUS") or "").strip().lower() != "open":
-            continue
-
-        severity = (vuln.findtext("SEVERITY_OVERRIDE") or "").strip().lower()
-        if not severity:
-            for data in vuln.findall("STIG_DATA"):
-                if (data.findtext("VULN_ATTRIBUTE") or "").strip().lower() == "severity":
-                    severity = (data.findtext("ATTRIBUTE_DATA") or "").strip().lower()
-                    break
-
-        index = {"high": 0, "medium": 1, "low": 2}.get(severity)
-        if index is not None:
-            counts[index] += 1
-        else:
-            print(f"WARNING: Unknown severity '{severity}' in {file}",
-                  file=sys.stderr)
-
-# Output remains readable and syntax-highlightable in YAML-aware editors.
-output = Path("ckl_summary.yaml")
-lines = [
-    f'{json.dumps(host)}: {{CAT1: {c[0]}, CAT2: {c[1]}, CAT3: {c[2]}}}'
-    for host, c in sorted(results.items())
-]
-output.write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-# Use colors for interactive terminals only.
-color = sys.stdout.isatty()
-def paint(value, code):
-    return f"\033[{code}m{value}\033[0m" if color else str(value)
-
-print("\nOPEN STIG FINDINGS")
-print("-" * 65)
-for host, c in sorted(results.items()):
-    print(f"{host:<24} CAT1: {paint(c[0], 91)}"
-          f"\tCAT2: {paint(c[1], 93)}"
-          f"\tCAT3: {paint(c[2], 96)}")
-
-print(f"\nSummary saved: {output.resolve()}")
-PY
+python3 /path/to/rhel8-best-practices/scripts/ckl_html_report.py
 ```
 
-**Notes:** `.ckl` files are read only and not modified. Invalid XML files are reported and skipped. Results from multiple CKL files with the same IP/hostname are summed. Existing `ckl_summary.yaml` is overwritten. `Not Reviewed` findings are not counted; only `Open` is counted.
+Or use the original Bash entrypoint, which now calls the same enhanced report generator:
+
+```bash
+bash /path/to/rhel8-best-practices/scripts/ckl_open_findings_summary.sh
+```
+
+### Reports
+
+- **Terminal:** one row per host/IP with aggregate CAT1/CAT2/CAT3 counts and number of selected STIG benchmarks.
+- **`ckl_report.html`:** offline, self-contained HTML with a quick host-summary table, linked/expandable host sections, benchmark sections (RHEL 8, Apache, Firefox, etc.), CAT1/2/3 groups, each open V-ID and short rule title, search, and an excluded-duplicate checklist audit.
+- **`ckl_summary.yaml`:** hierarchical machine- and human-readable summary containing host totals, benchmark totals, findings grouped by category, selected source CKL filenames and versions, and excluded duplicates/warnings.
+
+By default, reports are written to **the home directory of UID 1000**, under `ckl-reports/`. When run as root, the script sets the output files to **UID/GID 1000:1000** and file mode **0600**, so the SFTP user can download them without changing ownership. The output directory must be reachable by that account. You can override the location and ownership:
+
+```bash
+python3 /path/to/rhel8-best-practices/scripts/ckl_html_report.py \
+  --output-dir /home/myuser/ckl-reports --uid 1000 --gid 1000
+```
+
+Other useful commands:
+
+```bash
+# Display every V-ID and short title in the SSH terminal too
+python3 /path/to/rhel8-best-practices/scripts/ckl_html_report.py --details
+
+# Show details for one host, restricted to CAT2 findings
+python3 /path/to/rhel8-best-practices/scripts/ckl_html_report.py --host 192.0.2.10 --cat CAT2
+
+# Choose the newest file modified, rather than highest STIG V/R, for duplicates
+python3 /path/to/rhel8-best-practices/scripts/ckl_html_report.py --prefer-mtime
+```
+
+### Handling multiple checklists
+
+- A single host can have multiple different STIG benchmarks. **They are retained separately** and their CAT totals are combined for that host.
+- When multiple CKLs contain the **same host + same benchmark**, only one is counted; the default chooses the **highest STIG benchmark version and release**, then newest file modification time on ties.
+- Use `--prefer-mtime` to choose the most recently modified file instead. **A newer benchmark version is not necessarily a newer assessment**, and moving files can change modification times. Neither proves the actual checklist completion date.
+- The HTML and YAML reports list selected and excluded files. If a host/IP or benchmark cannot be confidently matched, inspect the source metadata before relying on totals.
+- CKL inputs are never edited. Existing report outputs are refreshed on each run; permissions remain restrictive.
+
+Source files: [Python report generator](scripts/ckl_html_report.py) · [Bash entrypoint](scripts/ckl_open_findings_summary.sh).
 
 ---
+
 ## Extract only `.ckl` files from every `.tar` archive into one flat directory
 
 Run in the directory containing the TAR archives. Replace `/path/to/destination` with your desired output directory.
