@@ -1004,7 +1004,7 @@ function groupOpenFindings(rows){
   if(cats.indexOf(f.cat)<cats.indexOf(group.cat))group.cat=f.cat;
  });
  return [...grouped.values()].map(function(g){
-  return {id:g.id,title:g.title,short:g.short,cat:g.cat,
+  return {id:g.id,title:g.title,short:g.short,cat:g.cat,scope_key:g.scope_key,
           mixedSeverity:g.severities.size>1,
           assets:[...g.assets.values()].sort(function(a,b){
            return a.name.localeCompare(b.name)||a.ip.localeCompare(b.ip);
