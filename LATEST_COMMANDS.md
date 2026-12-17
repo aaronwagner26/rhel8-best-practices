@@ -59,7 +59,7 @@ bash /path/to/rhel8-best-practices/scripts/ckl_open_findings_summary.sh
 ### Reports
 
 - **Terminal:** one row per host/IP with aggregate CAT1/CAT2/CAT3 counts and number of selected STIG benchmarks.
-- **`ckl_report.html`:** offline dashboard with a **Benchmark across all hosts** selector, host list on the left, and two views on the right: **Current findings**, with an **All hosts** aggregate, CAT severity filters, and a single finding table with an **Affected assets** column when viewing All hosts; hover or click a count to view hostnames and IPs; and **History & changes**, with a per-host benchmark selector, CKL timeline, two-checklist comparison, and a V-ID-level difference table. Selected/excluded CKLs remain in a separate audit section. No nested cards. A **Light mode / Dark mode** toggle works offline and remembers the last choice where browser storage permits.
+- **`ckl_report.html`:** offline HTML dashboard with a slim application header, one **Scope** sidebar for benchmark and host inclusion, and one continuous workspace for **Current findings** and **History & changes**. The sidebar has **Select all**, **Clear**, host search, inclusion checkboxes, per-host CAT totals/progress, and separate hostname links. The current view retains CAT filtering, numeric V-ID/affected-assets sorting, batch remediation, and the affected-host popup. History retains its snapshot comparisons. A **Light mode / Dark mode** toggle works offline when browser storage permits.
 - **`ckl_summary.yaml`:** hierarchical host/benchmark totals, open findings by category, source filenames, **historical snapshot dates/revisions/open counts**, and excluded duplicates/warnings.
 
 **Both `ckl_report.html` and `ckl_summary.yaml` are saved to two locations on every run:** (1) your **current working directory**, alongside the CKL inputs when run there; and (2) **the home directory of UID 1000**, under `ckl-reports/`, for convenient SFTP download. When run as root, report files in **both locations** are set to **UID/GID 1000:1000** and file mode **0600**. The parent directories must be accessible to the SFTP account for it to browse/download the files; saving a second copy in the user's home helps if the CKL directory is root-only. You can override the second output directory and ownership (the current-directory copy is still generated):
@@ -82,23 +82,30 @@ python3 /path/to/rhel8-best-practices/scripts/ckl_html_report.py --host 192.0.2.
 python3 /path/to/rhel8-best-practices/scripts/ckl_html_report.py --prefer-mtime
 ```
 
-### Filter one benchmark across every host
+### Compact layout: benchmark and host scope
 
-1. Open the locally downloaded `ckl_report.html`.
-2. Use **Benchmark across all hosts** above the summary counts to choose e.g. **Red Hat Enterprise Linux 8**, **Apache**, or **Firefox**.
-3. The top summary, CAT totals, and left-hand host list now cover only hosts with that benchmark. In **Current findings**, the **All hosts** row is selected automatically and groups open findings by benchmark and V-ID, showing an **Affected assets** count for each group. In **History & changes**, the selected host stays in focus if it has that benchmark.
-4. Choose an individual host in the left panel to drill down; the benchmark filter remains in effect. Choose **All benchmarks** to restore the original view.
+The report places **Benchmark** and **Hosts (OR)** together in the **left sidebar**. At the top are a single title and dark-mode toggle. The main workspace has **Current findings** and **History & changes** tabs, followed by one compact strip for hosts, benchmarks, Open instances, and CAT counts. Manual Done, Reboot pending, and Still to do figures live directly beneath the strip, alongside the export/import controls.
 
-The filter matches each checklist's benchmark identity (normally its CKL STIG ID), not the short category label, so unrelated benchmarks aren't combined inadvertently. The original CKLs, terminal summary, and YAML exports still contain **all** benchmarks; filtering is entirely within the HTML report.
+**Select the hosts you want to include**:
 
-The History tab compares CKL snapshots **per individual host and benchmark**. Selecting a benchmark at the top **also filters History**, and the selection stays active when you move to another host. You can also choose the benchmark directly in History; this automatically synchronizes the top-level benchmark filter and left-hand host list. The report does not merge unrelated hosts into one historical timeline.
+1. Pick a **Benchmark** in the sidebar, for example RHEL 8, Apache, or Firefox. The list displays only hosts containing that benchmark.
+2. Use **Select all** to include every host shown for that benchmark; **Clear** to exclude them. The Search host field only filters the displayed list: it never silently changes which hosts are included.
+3. Use the **checkbox** next to each hostname to add/remove it from the combined portfolio. The selected-host count updates immediately, and unchecked hosts remain visible so they can be re-included.
+4. Select **All selected hosts** to see aggregated Open findings for those hosts (inclusive **OR** logic). A finding is present when it is Open on **at least one** included host. It does not need to be Open on every host. Affected asset counts and batch changes are restricted to affected *included* hosts.
+5. Click the separate **hostname link** to open that host's individual findings/History without changing its inclusion checkbox; toggling the checkbox does not change which host view is open. You can inspect an excluded host individually without silently adding it to the portfolio.
+
+Selecting a different benchmark keeps previously chosen host inclusion states; **Select all**/**Clear** apply to hosts eligible for the current benchmark. Current totals, CAT counts, and the manual remediation progress strip reflect the benchmark and the **included** hosts, without changing their original counting definitions. CAT filtering, work-status filtering, sorting, grouping, per-host status checkboxes, import/export, and History all remain independent controls.
+
+**Manual Done and Reboot pending statuses never determine which findings are considered Open**; they only track work performed before the next scan. The side-by-side totals distinguish assessment findings from unverified manual work.
+
+The old duplicated host dropdown/chips/top-level picker are not used. The current report remains one offline HTML file; no framework or browser-to-server communication is required.
 
 ### Sort open findings by V-ID or affected assets
 
 On the **Current findings** tab, click the table headers to sort. Sorting affects **only the browser view**; it doesn't alter source CKLs, YAML, assessment statuses, or saved remediation work.
 
 - **STIG ID:** Click once for numeric ascending (`V-9`, `V-100`, `V-1000`) and again for descending. This is numeric, not alphabetical sorting.
-- **Affected assets:** In **All hosts**, click the header to sort unique affected-host counts **highest first**; click again for **lowest first**. The assets column is hidden on individual-host views. If the selected sort is affected assets, individual-host views temporarily sort numerically by V-ID; returning to All hosts restores the asset sort.
+- **Affected assets:** In **All selected hosts**, click the header to sort unique affected-host counts **highest first**; click again for **lowest first**. The assets column is hidden on individual-host views. If the selected sort is affected assets, individual-host views temporarily sort numerically by V-ID; returning to All hosts restores the asset sort.
 - **Group by CAT (enabled by default):** CAT1, CAT2, and CAT3 remain separate full-width sections. The selected sort is applied *within each* severity section.
 - **Group by CAT (disabled):** The severity dividers disappear and all findings are sorted together. Every finding row displays a color-coded CAT badge and a severity stripe (unless remediation highlighting takes precedence).
 - **Combined filters:** Benchmark, CAT filter, search, and manual work status filters still apply before sorting. Batch selection keys remain tied to the host/benchmark/V-ID rather than the row position, so reordering the table does not change which findings are selected.
@@ -110,8 +117,8 @@ The HTML report includes a **manual work tracker** in the Current findings view.
 
 - **Done:** Check the Done box after implementing a remediation on a specific host. The entire row becomes green. An affected-asset group is light green if partially complete, and deeper green when all affected hosts are done.
 - **Reboot pending:** Check this when a fix is applied but the host still needs a reboot. It also sets Done, highlights the entire row amber, and counts in a separate pending-reboot total. Uncheck Reboot pending after rebooting; Done stays checked. Clearing Done also clears Reboot pending.
-- **All hosts:** Rows are grouped by **benchmark + V-ID**. Their Done/Reboot boxes show completed counts (such as `2/5`) and an indeterminate checkbox for partial progress. Checking a group box updates every affected host in that group. For **individual-host edits**, open the affected-assets count popup and use each host's checkboxes, or select the host in the sidebar.
-- **Batch updates:** Use the checkbox at the start of each finding row (or **Select visible**) to select filtered rows. Then choose **Mark done**, **Needs reboot**, **Reboot complete**, or **Clear status**. In All hosts, a selected row affects all hosts currently associated with that finding. Filters include **Still to do**, **Partially done**, **Done (no reboot)**, and **Reboot pending**.
+- **All selected hosts:** Rows are grouped by **benchmark + V-ID**. Their Done/Reboot boxes show completed counts (such as `2/5`) and an indeterminate checkbox for partial progress. Checking a group box updates every affected host in that group. For **individual-host edits**, open the affected-assets count popup and use each host's checkboxes, or select the host in the sidebar.
+- **Batch updates:** Use the checkbox at the start of each finding row (or **Select visible**) to select filtered rows. Then choose **Mark done**, **Needs reboot**, **Reboot complete**, or **Clear status**. In All selected hosts, a selected row affects only included hosts currently associated with that finding. Filters include **Still to do**, **Partially done**, **Done (no reboot)**, and **Reboot pending**.
 - **Progress banner:** Shows completed, reboot-pending, remaining findings and percent marked done for the active benchmark across the matching hosts. CKL Open findings and historical comparison counts are unchanged.
 
 #### Save work between generated reports
@@ -125,7 +132,7 @@ The page also attempts to autosave work in browser local storage; offline `file:
 **Important:** If the finding no longer appears as Open in the newly selected CKL, its saved work status is retained in the JSON but is not included in current progress totals. New or renumbered V-IDs are not automatically treated as remediated.
 ### Affected assets and dark mode
 
-When **All hosts** is selected under Current findings, every row represents one **open V-ID within a particular STIG benchmark**, rather than one row per host. The **Affected assets** button shows how many *unique hosts* have that finding Open in their selected/current checklist.
+When **All selected hosts** is selected under Current findings, every row represents one **open V-ID within a particular STIG benchmark**, rather than one row per host. The **Affected assets** button shows how many *unique hosts* have that finding Open in their selected/current checklist.
 
 - **Hover, click, or focus** the asset-count button to view a scrollable popup with each affected hostname and IP address. Click to pin the popup; click outside or press Escape to dismiss it.
 - The same V-ID from **different benchmarks** stays in separate rows, preventing unrelated rules from being combined. Older duplicate CKLs for a host/benchmark do **not** inflate asset counts.
@@ -140,7 +147,7 @@ The upper-right **Dark mode / Light mode** toggle changes the entire offline HTM
 Open the downloaded `ckl_report.html`, choose a host, and switch to **History & changes**:
 
 1. Select a benchmark (RHEL 8, Apache, Firefox, etc.) **once**. It filters the host list to servers with that benchmark and stays selected as you switch hosts.
-2. Click hosts in the left panel or use **Previous host / Next host** in History to review them in sequence. The navigation respects any hostname/IP search. Each host defaults to its own two most recent CKL files by modification time, so comparisons do not carry over between different servers.
+2. Click hosts in the left panel or use **Previous host / Next host** in History to review them in sequence. The navigation respects the included-host selection and any hostname/IP search. Each host defaults to its own two most recent CKL files by modification time, so comparisons do not carry over between different servers.
 3. View available snapshots on the timeline, sorted by **file modification time**.
 4. Choose **Compare from** and **Compare to** CKLs. The report compares their V-IDs and uses the explicit status in each file:
    - **Newly open:** a previously **Not a Finding/Closed** V-ID becomes **Open**.
