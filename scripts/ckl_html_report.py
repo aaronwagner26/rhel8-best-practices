@@ -550,6 +550,52 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:18p
 :root[data-theme="dark"] .asset-popover{box-shadow:var(--shadow)}
 :root[data-theme="dark"] input,:root[data-theme="dark"] select{color:var(--ink);background:var(--white)}
 @media(max-width:730px){header{flex-wrap:wrap}.theme-toggle{padding:7px 10px}}
+
+/* Manual remediation tracker, status indications and batch editing */
+:root{--work-done:#eaf7ed;--work-reboot:#fff4df;--work-partial:#f1f9f0;--work-green:#3b9d69;--work-amber:#c79136;--work-ink:#256e46;--work-amber-ink:#97621d}
+:root[data-theme="dark"]{--work-done:#19392c;--work-reboot:#44351e;--work-partial:#24392d;--work-green:#6ec392;--work-amber:#e3b66c;--work-ink:#a4e8be;--work-amber-ink:#f1d39a}
+.work-banner{background:var(--white);border:1px solid var(--line);border-radius:10px;padding:18px 22px;margin:0 0 20px}
+.work-title{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:13px}.work-title strong{font-size:16px}
+.work-kicker{background:var(--work-done);color:var(--work-ink);border-radius:5px;padding:3px 7px;font-size:10px;letter-spacing:.05em;font-weight:820}
+.work-layout{display:grid;grid-template-columns:minmax(260px,1.3fr) minmax(250px,1fr) auto;align-items:center;gap:24px}
+.work-totals{display:flex;justify-content:space-between;margin-bottom:7px;gap:10px;font-size:13px}.work-track{height:9px;border-radius:9px;background:var(--line);overflow:hidden}
+.work-fill{height:100%;background:linear-gradient(90deg,#329660,#7fce9d);width:0;transition:width .15s}
+.work-foot{color:var(--muted);font-size:11px;margin-top:7px}
+.work-metrics{display:grid;grid-template-columns:repeat(3,minmax(75px,1fr));gap:8px}
+.work-metrics>div{display:grid;grid-template-columns:9px 1fr;column-gap:7px;align-items:center}
+.work-metrics strong{font-size:20px;font-variant-numeric:tabular-nums}.work-metrics small{grid-column:2;color:var(--muted);font-size:10px}
+.work-dot{width:8px;height:8px;border-radius:50%}.work-dot.done{background:#54a87a}.work-dot.reboot{background:var(--work-amber)}.work-dot.todo{background:#9daabc}
+.work-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;max-width:270px;flex-wrap:wrap}
+.work-action,.bulk-actions button{background:var(--white);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:11px;font-weight:710}
+.work-action:hover,.bulk-actions button:hover:not(:disabled){background:var(--accentbg);border-color:var(--accent)}
+.work-save-status{font-size:10.5px;color:var(--muted);width:100%;text-align:right}
+.work-note{font-weight:500;color:var(--muted);font-size:11px}
+.work-filter{min-width:148px;font-size:11px;padding:8px}
+.bulk-toolbar{display:flex;align-items:center;gap:11px;flex-wrap:wrap;background:var(--soft);padding:9px 18px;border-block:1px solid var(--line)}
+.select-visible{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;font-weight:730;white-space:nowrap}
+.bulk-count{color:var(--muted);font-size:11px}.bulk-actions{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.bulk-actions button{padding:6px 8px}.bulk-actions button:disabled{opacity:.4;cursor:not-allowed}
+input[type=checkbox]{accent-color:#2f9663;width:16px;height:16px;vertical-align:middle;cursor:pointer}
+.selectcol{width:38px;min-width:38px;text-align:center!important;padding-inline:8px!important}
+.donecol{width:113px;min-width:105px;white-space:nowrap;text-align:center!important}
+.rebootcol{width:128px;min-width:115px;white-space:nowrap;text-align:center!important}
+.status-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:11px;white-space:nowrap;cursor:pointer}
+.status-toggle span{color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;font-weight:720}
+tr.work-done>td{background:var(--work-done)!important}
+tr.work-reboot>td{background:var(--work-reboot)!important}
+tr.work-partial>td{background:var(--work-partial)!important}
+tr.work-done>td:first-child{box-shadow:inset 4px 0 var(--work-green)}
+tr.work-reboot>td:first-child{box-shadow:inset 4px 0 var(--work-amber)}
+tr.work-partial>td:first-child{box-shadow:inset 4px 0 #93bd91}
+.pop-checks{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:8px 0 0 43px;font-size:11px}
+.pop-checks label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.pop-checks input[type=checkbox]{width:15px;height:15px}
+.pop-list li{display:block}.pop-identity{display:flex;align-items:center;gap:11px}
+.pop-assetstate{margin-left:43px;font-size:10px;color:var(--muted);margin-top:3px}
+.asset-popover{width:340px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+@media(max-width:1350px){.work-layout{grid-template-columns:1fr 1fr}.work-actions{grid-column:1/-1;max-width:none;justify-content:flex-start}.work-save-status{width:auto;text-align:left}}
+@media(max-width:750px){.work-banner{padding:14px}.work-layout{grid-template-columns:1fr}.work-actions{grid-column:auto}.bulk-actions{margin-left:0}th,td{padding-inline:10px}.donecol{min-width:100px}.rebootcol{min-width:110px}}
 </style></head><body>
 <div class="shell">
 <header><div><div class="overline">Security compliance / Checklist review</div>
@@ -563,6 +609,27 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:18p
  <div class="scope-note" id="scopeHint">Use All hosts to see combined findings for the selected benchmark.</div>
 </div>
 <div class="overview" id="overview"></div>
+<section class="work-banner" aria-label="Manual remediation progress">
+ <div class="work-title"><span class="work-kicker">MANUAL WORK TRACKER · REQUIRES RESCAN TO VERIFY</span>
+ <strong>Remediation progress</strong><span class="muted" id="workScope">All hosts and benchmarks</span></div>
+ <div class="work-layout">
+  <div><div class="work-totals"><strong id="workValue">0 / 0 marked done</strong><span class="muted" id="workPercent">0%</span></div>
+   <div class="work-track"><div class="work-fill" id="workFill"></div></div>
+   <div class="work-foot">Pending reboot counts as done, but remains separately highlighted. Checkboxes record manual work, not compliance.</div>
+  </div>
+  <div class="work-metrics">
+   <div><span class="work-dot done"></span><strong id="workCompleted">0</strong><small>Done, no reboot</small></div>
+   <div><span class="work-dot reboot"></span><strong id="workReboots">0</strong><small>Reboot pending</small></div>
+   <div><span class="work-dot todo"></span><strong id="workRemaining">0</strong><small>Still to do</small></div>
+  </div>
+  <div class="work-actions">
+   <button type="button" id="exportWork" class="work-action">Export progress JSON</button>
+   <button type="button" id="importWork" class="work-action">Import progress</button>
+   <input id="workImportFile" type="file" accept=".json,application/json" hidden>
+   <div class="work-save-status" id="workSaveStatus" role="status" aria-live="polite">Offline · saved in this browser when permitted</div>
+  </div>
+ </div>
+</section>
 <div class="workspace">
 <section class="panel" aria-label="Hosts">
  <div class="panelhead"><h2>Hosts</h2><span class="muted" id="hostcount"></span></div>
@@ -581,10 +648,24 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:18p
  </div>
  <div id="currentView">
  <nav class="tabs" id="benchtabs" aria-label="STIG benchmarks"></nav>
- <div class="toolbar"><strong>Open findings</strong><span class="muted" id="showing"></span></div>
+ <div class="toolbar"><strong>Open findings <span class="work-note">· Manual remediation tracking</span></strong><span class="muted" id="showing"></span></div>
  <div class="aggregate-help muted" id="aggregateHelp" hidden>Each row represents a unique V-ID within its benchmark. Hover or click an asset count to see exactly which hosts have it open.</div>
- <div class="filters"><input class="rulefilter" type="search" id="rulefilter" placeholder="Search V-ID or rule description" aria-label="Search findings"><div class="catfilters" id="catfilters"></div></div>
- <div class="tablescroll"><table aria-label="Selected host open findings"><thead><tr><th class="idcol">STIG ID</th><th>Rule description</th><th class="assetcol" id="assetsHead" hidden>Affected assets</th><th class="benchcol">Benchmark</th></tr></thead><tbody id="findingrows"></tbody></table></div>
+ <div class="filters"><input class="rulefilter" type="search" id="rulefilter" placeholder="Search V-ID, hostname, IP or description" aria-label="Search findings"><div class="catfilters" id="catfilters"></div>
+  <select id="workFilter" class="work-filter" aria-label="Filter remediation status">
+   <option value="all">All work statuses</option><option value="todo">Still to do</option>
+   <option value="partial">Partially done</option><option value="done">Done (no reboot)</option>
+   <option value="reboot">Reboot pending</option>
+  </select></div>
+ <div class="bulk-toolbar"><label class="select-visible"><input type="checkbox" id="selectVisible"> Select visible</label>
+  <span id="selectedRowsCount" class="bulk-count">0 rows selected</span>
+  <div class="bulk-actions"><button type="button" id="batchDone" disabled>Mark done</button>
+   <button type="button" id="batchReboot" disabled>Needs reboot</button>
+   <button type="button" id="batchRebootComplete" disabled>Reboot complete</button>
+   <button type="button" id="batchClear" disabled>Clear status</button></div>
+ </div>
+ <div class="tablescroll"><table aria-label="Selected host open findings"><thead><tr><th class="selectcol"><span class="sr-only">Batch selection</span></th><th class="idcol">STIG ID</th><th>Rule description</th>
+ <th class="assetcol" id="assetsHead" hidden>Affected assets</th><th class="donecol">Done</th>
+ <th class="rebootcol">Reboot pending</th><th class="benchcol">Benchmark</th></tr></thead><tbody id="findingrows"></tbody></table></div>
  <div class="detailfoot" id="detailfoot"></div>
  </div>
  <div id="historyView" hidden>
@@ -620,13 +701,13 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:18p
 </div>
 <div class="auditbar"><span id="selectionpolicy"></span><button type="button" class="auditbutton" id="audittoggle" aria-expanded="false">View selected / excluded CKLs</button></div>
 <section class="auditpanel" id="auditpanel" hidden><h3>Selected checklist files</h3><ul id="selectedfiles"></ul><h3>Excluded duplicates</h3><ul id="excludedfiles"></ul><h3>Warnings</h3><ul id="warnings"></ul></section>
-<footer>Offline report generated from CKL files. Source checklists were not modified. No external requests or libraries.</footer>
+<footer><strong>Manual work statuses do not change the CKL or verify STIG compliance.</strong> Export progress JSON before regenerating a report, then import the JSON into the new report. Source CKLs are never modified. No external requests or libraries.</footer>
 </div>
 <aside id="assetPopover" class="asset-popover" role="dialog" aria-label="Affected assets" hidden>
  <div class="pop-header"><div><div class="pop-kicker" id="popKicker">STIG ID</div><div class="pop-title" id="popTitle">Affected assets</div></div>
  <button type="button" id="popClose" class="pop-close" aria-label="Close asset list">×</button></div>
  <ul class="pop-list" id="popList"></ul>
- <div class="pop-foot">Unique hosts from the selected current CKL for each benchmark. Older checklists do not add duplicate assets.</div>
+ <div class="pop-foot">Change Done or Reboot pending for individual hosts here. These controls stay synchronized with the main findings table.</div>
 </aside>
 <script type="application/json" id="report-data">__PAYLOAD__</script>
 <script>
