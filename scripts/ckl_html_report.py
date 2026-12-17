@@ -757,7 +757,8 @@ tr.flat-cat3:not(.work-done):not(.work-reboot):not(.work-partial)>td:first-child
 'use strict';
 var data=JSON.parse(document.getElementById('report-data').textContent);
 var hosts=data.hosts, cats=['CAT1','CAT2','CAT3'];
-var selected=0, benchmark='all', severity='all', globalBenchmark='all';
+var selected=-1, benchmark='all', severity='all', globalBenchmark='all';
+var includedHosts=new Set(hosts.map(function(h){return h.host.toLowerCase();}));
 var sortKey='id',sortDirection='asc',groupByCat=true;
 var reportMode='current', historyBenchmarkKey=null, previousIndex=0, nextIndex=0, changeFilter='all', lastHistoryHost=-1;
 function byid(id){return document.getElementById(id);}
@@ -766,8 +767,12 @@ function tally(rows){var result={CAT1:0,CAT2:0,CAT3:0};rows.forEach(function(f){
 function matchingBenchmarks(host){
  return host.benchmarks.filter(function(b){return globalBenchmark==='all'||b.scope_key===globalBenchmark;});
 }
-function scopedHosts(){
- return hosts.filter(function(h){return matchingBenchmarks(h).length>0;});
+function isHostIncluded(h){return includedHosts.has(h.host.toLowerCase());}
+function eligibleHosts(){return hosts.filter(function(h){return matchingBenchmarks(h).length>0;});}
+function scopedHosts(){return eligibleHosts().filter(isHostIncluded);}
+function refreshIncludedScope(){
+ clearWorkSelection();renderOverview();renderWorkSummary();renderHosts();renderDetails();
+ if(reportMode==='history')updateHistoryNavigation();
 }
 function items(host,bench){
  var result=[];
@@ -801,7 +806,7 @@ function renderOverview(){
  filtered.forEach(function(h){rows=rows.concat(items(h,'all'));});
  var count=tally(rows),benchCount=filtered.reduce(function(n,h){return n+matchingBenchmarks(h).length;},0);
  byid('overview').replaceChildren(
-  stat('Hosts',filtered.length),stat('Benchmarks',benchCount),stat('Open findings',rows.length),
+  stat('Hosts',filtered.length),stat('Benchmarks',benchCount),stat('Open instances',rows.length),
   stat('CAT 1',count.CAT1,'cat1'),stat('CAT 2',count.CAT2,'cat2'),stat('CAT 3',count.CAT3,'cat3')
  );
  byid('generated').textContent='Generated '+data.generated+' · '+data.total_files+' CKL files scanned · '+data.excluded.length+' duplicates excluded';
@@ -812,42 +817,61 @@ function renderOverview(){
   'Showing '+(entry?entry.textContent:'selected benchmark')+' across '+filtered.length+' hosts.';
 }
 function renderHosts(){
- var out=byid('hostlist'),term=byid('hostsearch').value.trim().toLowerCase(),visible=0,eligible=scopedHosts();
+ var out=byid('hostlist'),term=byid('hostsearch').value.trim().toLowerCase(),
+     eligible=eligibleHosts(),included=scopedHosts(),visible=0;
  out.replaceChildren();
- var allRows=[];eligible.forEach(function(h){allRows=allRows.concat(items(h,'all'));});
- var totals=tally(allRows);
- var allButton=node('button','hostrow all-host'+(selected===-1?' selected':''));
+ byid('includedCount').textContent=included.length+' selected';
+ byid('selectAllHosts').disabled=eligible.length>0&&included.length===eligible.length;
+ byid('clearHosts').disabled=included.length===0;
+ // Portfolio navigation never changes the included-host set.
+ var allButton=node('button','all-host-view'+(selected===-1?' selected':''));
  allButton.type='button';allButton.setAttribute('aria-pressed',selected===-1?'true':'false');
- var allName=node('span');
- allName.appendChild(node('strong','','All hosts'));
- allName.appendChild(node('small','',eligible.length+' hosts with this benchmark'));
- allButton.appendChild(allName);
- cats.forEach(function(cat){allButton.appendChild(node('span','num '+cat.toLowerCase(),totals[cat]));});
+ allButton.appendChild(node('span','','All selected hosts'));
+ allButton.appendChild(node('small','',included.length+' included'));
  allButton.addEventListener('click',function(){
-  clearWorkSelection();selected=-1;benchmark='all';severity='all';byid('rulefilter').value='';
-  renderHosts();renderDetails();
+  selected=-1;benchmark='all';severity='all';clearWorkSelection();
+  byid('rulefilter').value='';renderHosts();renderDetails();
  });
  out.appendChild(allButton);
+ var labels=node('div','host-table-labels');
+ labels.appendChild(node('span','','HOST'));
+ cats.forEach(function(cat){labels.appendChild(node('span','',cat.replace('CAT','CAT ')));});
+ out.appendChild(labels);
+ // The checkbox edits inclusion; the distinct name button opens the host view.
  hosts.forEach(function(h,i){
   if(matchingBenchmarks(h).length===0)return;
   if((h.host+' '+h.hostname+' '+h.ip).toLowerCase().indexOf(term)===-1)return;
   visible++;
-  var t=tally(items(h,'all')),b=node('button','hostrow'+(i===selected?' selected':''));
-  b.type='button';b.setAttribute('aria-pressed',i===selected?'true':'false');
-  var primary=h.hostname||h.host;
-  var part=node('span');part.appendChild(node('strong','',primary));
-  if(h.host!==primary)part.appendChild(node('small','',h.host));
-  var progress=workCounts(items(h,'all').map(function(f){return {host:f.host,bench:f.scope_key,id:f.id};}));
-  if(progress.done)part.appendChild(node('small','',progress.done+'/'+progress.total+' marked done'+(progress.reboot?' · '+progress.reboot+' reboot':' ')));
-  b.appendChild(part);
-  cats.forEach(function(cat){b.appendChild(node('span','num '+cat.toLowerCase(),t[cat]));});
-  b.addEventListener('click',function(){
-   clearWorkSelection();selected=i;benchmark='all';severity='all';byid('rulefilter').value='';
-   renderHosts();renderDetails();
+  var checked=isHostIncluded(h),t=tally(items(h,'all'));
+  var row=node('div','host-entry'+(i===selected?' viewing':'')+(checked?'':' excluded'));
+  var toggle=document.createElement('input');toggle.type='checkbox';
+  toggle.checked=checked;toggle.className='host-include';
+  toggle.setAttribute('aria-label',(checked?'Exclude ':'Include ')+(h.hostname||h.host)+' from combined findings');
+  toggle.setAttribute('title','Include host in All selected hosts');
+  toggle.addEventListener('change',function(){
+   if(toggle.checked)includedHosts.add(h.host.toLowerCase());
+   else includedHosts.delete(h.host.toLowerCase());
+   refreshIncludedScope();
   });
-  out.appendChild(b);
+  row.appendChild(toggle);
+  var open=node('button','host-open');
+  open.type='button';open.setAttribute('aria-pressed',i===selected?'true':'false');
+  open.setAttribute('aria-label','Open findings and history for '+(h.hostname||h.host));
+  open.appendChild(node('strong','',h.hostname||h.host));
+  if(h.hostname&&h.host!==h.hostname)open.appendChild(node('small','host-ip',h.host));
+  var progress=workCounts(items(h,'all').map(function(f){return {host:f.host,bench:f.scope_key,id:f.id};}));
+  if(progress.total)open.appendChild(node('small','host-progress',
+   progress.done+'/'+progress.total+' done'+(progress.reboot?' · '+progress.reboot+' reboot':'')
+  ));
+  open.addEventListener('click',function(){
+   selected=i;benchmark='all';severity='all';clearWorkSelection();
+   byid('rulefilter').value='';renderHosts();renderDetails();
+  });
+  row.appendChild(open);
+  cats.forEach(function(cat){row.appendChild(node('span','host-cat '+cat.toLowerCase(),t[cat]));});
+  out.appendChild(row);
  });
- if(!visible)out.appendChild(node('div','empty','No matching hosts'));
+ if(!visible)out.appendChild(node('div','empty','No hosts match the search and benchmark.'));
  byid('hostcount').textContent=visible+' of '+eligible.length;
 }
 function renderTabs(host){
@@ -963,8 +987,8 @@ function renderWorkSummary(){
  byid('workReboots').textContent=count.reboot;
  byid('workRemaining').textContent=count.todo;
  var opts=byid('globalBenchmark').selectedOptions;
- byid('workScope').textContent=globalBenchmark==='all'?'All benchmarks · all hosts':
-  (opts.length?opts[0].textContent:globalBenchmark)+' · all matching hosts';
+ byid('workScope').textContent=globalBenchmark==='all'?'Selected hosts · all benchmarks':
+  (opts.length?opts[0].textContent:globalBenchmark)+' · selected hosts';
 }
 function updateWorkSelection(){
  var present=[...visibleWorkRows.keys()],chosen=present.filter(function(k){return selectedWorkRows.has(k);});
@@ -1260,9 +1284,9 @@ function renderDetails(){
  var aggregate=selected===-1;
  var subset=aggregate?scopedHosts():[hosts[selected]];
  var all=[];subset.forEach(function(h){all=all.concat(items(h,'all'));});
- var name=aggregate?'All hosts':(hosts[selected].hostname||hosts[selected].host);
+ var name=aggregate?'All selected hosts':(hosts[selected].hostname||hosts[selected].host);
  var benchCount=subset.reduce(function(n,h){return n+matchingBenchmarks(h).length;},0);
- byid('selectionLabel').textContent=aggregate?'Combined scope':'Selected host';
+ byid('selectionLabel').textContent=aggregate?'Portfolio':'Individual host';
  byid('hosttitle').textContent=name;
  byid('totalopen').textContent=aggregate?groupOpenFindings(all).length+' grouped findings':all.length+' open';
  byid('hostmeta').textContent=aggregate?
@@ -1317,7 +1341,7 @@ function changeBenchForHost(){
 function navigableHostIndices(){
  var query=byid('hostsearch').value.trim().toLowerCase();
  return hosts.reduce(function(result,host,i){
-  if(!matchingBenchmarks(host).length)return result;
+  if(!matchingBenchmarks(host).length||!isHostIncluded(host))return result;
   if((host.host+' '+host.hostname+' '+host.ip).toLowerCase().indexOf(query)!==-1)result.push(i);
   return result;
  },[]);
@@ -1528,6 +1552,14 @@ byid('globalBenchmark').addEventListener('change',function(){
  benchmark='all';severity='all';historyBenchmarkKey=null;lastHistoryHost=-1;
  clearWorkSelection();byid('rulefilter').value='';
  renderOverview();renderWorkSummary();renderHosts();renderDetails();
+});
+byid('selectAllHosts').addEventListener('click',function(){
+ eligibleHosts().forEach(function(h){includedHosts.add(h.host.toLowerCase());});
+ refreshIncludedScope();
+});
+byid('clearHosts').addEventListener('click',function(){
+ eligibleHosts().forEach(function(h){includedHosts.delete(h.host.toLowerCase());});
+ refreshIncludedScope();
 });
 byid('hostsearch').addEventListener('input',function(){
  renderHosts();
