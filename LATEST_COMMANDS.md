@@ -24,6 +24,18 @@ done
 
 `read`, `printf`, `[[ ... ]]`, and `kill` here are Bash builtins; opening files under `/proc` uses shell redirection. If the process survives or starts again automatically, do not repeatedly kill processes—use the console recovery below.
 
+#### If `kill` reports `Operation not permitted`
+
+The Bash built-in executed, but the kernel refused to deliver the signal. This is **not** a normal `fapolicyd` file-execution denial. Root may lack a required process capability, have an SELinux restriction, or be in a different permission namespace. Check what is possible *without launching another executable*:
+
+```bash
+printf 'Effective UID: %s\n' "$EUID"
+IFS= read -r context < /proc/self/attr/current
+printf 'SELinux context: %s\n' "$context"
+```
+
+`Effective UID: 0` confirms root effective identity, **not** unrestricted signaling permission. `kill -9` does not override an `EPERM` denial, so do not escalate signals or repeatedly retry a blocked kill. Proceed to the one-boot GRUB mask procedure below if command execution remains unavailable. After recovery, correlate SELinux AVCs and system logs with the attempted signal and check shell capabilities/process context.
+
 When external commands work again, check the service state:
 
 ```bash
