@@ -93,6 +93,25 @@ The filter matches each checklist's benchmark identity (normally its CKL STIG ID
 
 The History tab compares CKL snapshots **per individual host and benchmark**. Selecting a benchmark at the top **also filters History**, and the selection stays active when you move to another host. You can also choose the benchmark directly in History; this automatically synchronizes the top-level benchmark filter and left-hand host list. The report does not merge unrelated hosts into one historical timeline.
 
+### Manual remediation work tracker (before rescanning)
+
+The HTML report includes a **manual work tracker** in the Current findings view. These statuses are separate from CKL assessment results and do **not** mark a STIG as verified compliant:
+
+- **Done:** Check the Done box after implementing a remediation on a specific host. The entire row becomes green. An affected-asset group is light green if partially complete, and deeper green when all affected hosts are done.
+- **Reboot pending:** Check this when a fix is applied but the host still needs a reboot. It also sets Done, highlights the entire row amber, and counts in a separate pending-reboot total. Uncheck Reboot pending after rebooting; Done stays checked. Clearing Done also clears Reboot pending.
+- **All hosts:** Rows are grouped by **benchmark + V-ID**. Their Done/Reboot boxes show completed counts (such as `2/5`) and an indeterminate checkbox for partial progress. Checking a group box updates every affected host in that group. For **individual-host edits**, open the affected-assets count popup and use each host's checkboxes, or select the host in the sidebar.
+- **Batch updates:** Use the checkbox at the start of each finding row (or **Select visible**) to select filtered rows. Then choose **Mark done**, **Needs reboot**, **Reboot complete**, or **Clear status**. In All hosts, a selected row affects all hosts currently associated with that finding. Filters include **Still to do**, **Partially done**, **Done (no reboot)**, and **Reboot pending**.
+- **Progress banner:** Shows completed, reboot-pending, remaining findings and percent marked done for the active benchmark across the matching hosts. CKL Open findings and historical comparison counts are unchanged.
+
+#### Save work between generated reports
+
+1. Use **Export progress JSON** to download `ckl-remediation-progress.json` from the browser. Keep it alongside your saved reports.
+2. After another scan, regenerate `ckl_report.html` with the Python script as usual.
+3. Open the new HTML file, choose **Import progress**, and select the previously exported JSON. Imported manual statuses are matched by **host/IP + benchmark identity + V-ID**.
+
+The page also attempts to autosave work in browser local storage; offline `file://` handling differs between browsers, so **the JSON export/import is the reliable backup**. Import replaces the current manual-tracking data in that browser/report. It does not change the source CKL or YAML. The JSON can contain host IPs and vulnerability IDs; treat it as assessment data.
+
+**Important:** If the finding no longer appears as Open in the newly selected CKL, its saved work status is retained in the JSON but is not included in current progress totals. New or renumbered V-IDs are not automatically treated as remediated.
 ### Affected assets and dark mode
 
 When **All hosts** is selected under Current findings, every row represents one **open V-ID within a particular STIG benchmark**, rather than one row per host. The **Affected assets** button shows how many *unique hosts* have that finding Open in their selected/current checklist.
