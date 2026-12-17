@@ -828,6 +828,162 @@ function renderCats(){
    bar.appendChild(btn);
  });
 }
+// Progress is keyed by asset (host/IP) + benchmark identity + V-ID.
+// Manual work is not the scanner's compliance status and never edits the CKL.
+var WORK_STORAGE_KEY='ckl-remediation-progress-v1';
+var workProgress=Object.create(null),selectedWorkRows=new Set(),visibleWorkRows=new Map(),workFilter='all';
+function workKey(host,bench,id){
+ return JSON.stringify([String(host||'').trim().toLowerCase(),
+                        String(bench||'').trim().toLowerCase(),
+                        String(id||'').trim().toUpperCase()]);
+}
+function parseWorkStates(raw){
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Progress states must be a JSON object.');
+ var entries=Object.entries(raw);
+ if(entries.length>50000)throw Error('Progress file has too many entries.');
+ var cleaned=Object.create(null);
+ entries.forEach(function(entry){
+  var tuple;
+  try{tuple=JSON.parse(entry[0]);}catch(e){return;}
+  if(!Array.isArray(tuple)||tuple.length!==3||
+     tuple.some(function(v){return typeof v!=='string'||!v.trim()||v.length>255;}))return;
+  var status=entry[1];
+  if(!status||typeof status!=='object'||Array.isArray(status))return;
+  var done=status.done===true,reboot=status.reboot===true;
+  if(reboot)done=true;
+  if(done)cleaned[workKey(tuple[0],tuple[1],tuple[2])]={done:done,reboot:reboot};
+ });
+ return cleaned;
+}
+try{
+ var stored=localStorage.getItem(WORK_STORAGE_KEY);
+ if(stored)workProgress=parseWorkStates(JSON.parse(stored));
+}catch(e){workProgress=Object.create(null);}
+function workState(host,bench,id){
+ var state=workProgress[workKey(host,bench,id)];
+ return state||{done:false,reboot:false};
+}
+function setWorkState(host,bench,id,done,reboot){
+ var key=workKey(host,bench,id);
+ if(!done&&!reboot)delete workProgress[key];
+ else workProgress[key]={done:!!done||!!reboot,reboot:!!reboot};
+}
+function workTargets(f,aggregate){
+ return aggregate?
+  f.assets.map(function(a){return {host:a.ip,bench:f.scope_key,id:f.id};}):
+  [{host:f.host,bench:f.scope_key,id:f.id}];
+}
+function workCounts(targets){
+ var unique=new Map();
+ targets.forEach(function(t){unique.set(workKey(t.host,t.bench,t.id),t);});
+ var done=0,reboot=0;
+ unique.forEach(function(t){
+  var s=workState(t.host,t.bench,t.id);
+  if(s.done)done++;
+  if(s.reboot)reboot++;
+ });
+ return {total:unique.size,done:done,reboot:reboot,todo:unique.size-done};
+}
+function workRowClass(c){
+ if(c.reboot>0)return 'work-reboot';
+ if(c.done===c.total&&c.total>0)return 'work-done';
+ if(c.done>0)return 'work-partial';
+ return '';
+}
+function workMatchesFilter(c){
+ return workFilter==='all'||workFilter==='todo'&&c.todo>0||
+  workFilter==='partial'&&c.done>0&&c.done<c.total||
+  workFilter==='done'&&c.done===c.total&&c.reboot===0||
+  workFilter==='reboot'&&c.reboot>0;
+}
+function workRowKey(f,aggregate){
+ return JSON.stringify([aggregate?'all':'host',aggregate?'':f.host,f.scope_key,f.id]);
+}
+function saveWork(){
+ try{
+  localStorage.setItem(WORK_STORAGE_KEY,JSON.stringify(workProgress));
+  byid('workSaveStatus').textContent='Autosaved in this browser · export JSON for your next scan';
+ }catch(e){byid('workSaveStatus').textContent='Browser storage unavailable · export JSON to keep your progress';}
+}
+function renderWorkSummary(){
+ var targets=[];
+ scopedHosts().forEach(function(h){
+  items(h,'all').forEach(function(f){targets.push({host:f.host,bench:f.scope_key,id:f.id});});
+ });
+ var count=workCounts(targets),percent=count.total?Math.round(count.done/count.total*100):0;
+ byid('workValue').textContent=count.done+' / '+count.total+' marked done';
+ byid('workPercent').textContent=percent+'%';
+ byid('workFill').style.width=percent+'%';
+ byid('workCompleted').textContent=count.done-count.reboot;
+ byid('workReboots').textContent=count.reboot;
+ byid('workRemaining').textContent=count.todo;
+ var opts=byid('globalBenchmark').selectedOptions;
+ byid('workScope').textContent=globalBenchmark==='all'?'All benchmarks · all hosts':
+  (opts.length?opts[0].textContent:globalBenchmark)+' · all matching hosts';
+}
+function updateWorkSelection(){
+ var present=[...visibleWorkRows.keys()],chosen=present.filter(function(k){return selectedWorkRows.has(k);});
+ var count=chosen.length;
+ byid('selectedRowsCount').textContent=count+' '+(count===1?'row':'rows')+' selected';
+ var check=byid('selectVisible');
+ check.checked=present.length>0&&count===present.length;
+ check.indeterminate=count>0&&count<present.length;
+ ['batchDone','batchReboot','batchRebootComplete','batchClear'].forEach(function(id){
+  byid(id).disabled=!count;
+ });
+}
+function clearWorkSelection(){selectedWorkRows.clear();}
+function updateAfterWork(popupRecord){
+ saveWork();
+ renderWorkSummary();
+ renderHosts();
+ renderDetails();
+ if(popupRecord&&selected===-1){
+  // Re-open the per-host editor after the row is refreshed.
+  var groupId=String(popupRecord.scope_key)+'|'+String(popupRecord.id).toUpperCase();
+  var buttons=[...document.querySelectorAll('#findingrows .assetcount')];
+  var button=buttons.find(function(b){return b.dataset.workgroup===groupId;});
+  var records=[];
+  scopedHosts().forEach(function(h){records=records.concat(items(h,'all'));});
+  var group=groupOpenFindings(records).find(function(r){
+   return String(r.scope_key)+'|'+String(r.id).toUpperCase()===groupId;
+  });
+  if(button&&group)showAssetPopup(button,group,true);
+ }
+}
+function workStatusCheckbox(f,aggregate,kind){
+ var targets=workTargets(f,aggregate),count=workCounts(targets);
+ var label=node('label','status-toggle'),box=document.createElement('input');
+ box.type='checkbox';
+ box.checked=kind==='done'?count.done===count.total&&count.total>0:
+  count.reboot===count.total&&count.total>0;
+ box.indeterminate=kind==='done'?count.done>0&&count.done<count.total:
+  count.reboot>0&&count.reboot<count.total;
+ box.setAttribute('aria-label',kind==='done'?'Mark done for '+f.id:'Reboot pending for '+f.id);
+ label.appendChild(box);
+ if(aggregate){
+  label.appendChild(node('span','',kind==='done'?count.done+'/'+count.total:count.reboot+'/'+count.total));
+ }
+ box.addEventListener('change',function(){
+  targets.forEach(function(t){
+   var previous=workState(t.host,t.bench,t.id);
+   if(kind==='done')setWorkState(t.host,t.bench,t.id,box.checked,box.checked&&previous.reboot);
+   else setWorkState(t.host,t.bench,t.id,box.checked||previous.done,box.checked);
+  });
+  updateAfterWork();
+ });
+ return label;
+}
+function makeWorkSelector(f,aggregate){
+ var key=workRowKey(f,aggregate),cell=node('td','selectcol'),input=document.createElement('input');
+ input.type='checkbox';input.checked=selectedWorkRows.has(key);
+ input.setAttribute('aria-label','Select '+f.id+' from '+f.short+' for batch update');
+ input.addEventListener('change',function(){
+  if(input.checked)selectedWorkRows.add(key);else selectedWorkRows.delete(key);
+  updateWorkSelection();
+ });
+ cell.appendChild(input);return cell;
+}
 function groupOpenFindings(rows){
  // Group within benchmark identity + V-ID; count each host once per rule.
  var grouped=new Map();
