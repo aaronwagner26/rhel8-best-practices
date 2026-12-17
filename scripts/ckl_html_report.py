@@ -620,24 +620,47 @@ tr.flat-cat3:not(.work-done):not(.work-reboot):not(.work-partial)>td:first-child
 @media(max-width:1000px){.sort-toolbar{padding-inline:12px}.sort-head{padding-inline:10px}}
 </style></head><body>
 <div class="shell">
-<header><div><div class="overline">Security compliance / Checklist review</div>
-<h1>CKL findings &amp; history</h1><p class="subtitle" id="generated"></p></div>
+<header><div><h1>CKL findings &amp; history</h1></div>
 <button type="button" id="themeToggle" class="theme-toggle" aria-label="Switch to dark mode" aria-pressed="false">
  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.4A8.5 8.5 0 0 1 8.6 4 8.5 8.5 0 1 0 20 15.4Z"/></svg>
  <span id="themeToggleLabel">Dark mode</span>
 </button></header>
-<div class="scope-controls">
- <div><label class="form-label" for="globalBenchmark">Benchmark across all hosts</label><select id="globalBenchmark" aria-label="Filter every host by STIG benchmark"></select></div>
- <div class="scope-note" id="scopeHint">Use All hosts to see combined findings for the selected benchmark.</div>
-</div>
-<div class="overview" id="overview"></div>
-<section class="work-banner" aria-label="Manual remediation progress">
+<div class="app-layout">
+ <aside class="scope-sidebar" aria-label="Benchmark and host scope">
+  <h2 class="scope-title">Scope</h2>
+  <div class="scope-field"><label class="form-label" for="globalBenchmark">Benchmark</label>
+   <select id="globalBenchmark" aria-label="Filter hosts and findings by STIG benchmark"></select>
+  </div>
+  <span class="sr-only" id="scopeHint"></span>
+  <div class="scope-host-heading">
+   <strong>Hosts (OR)</strong>
+   <span id="includedCount" class="scope-selected-count">0 selected</span>
+   <div class="scope-host-actions">
+    <button type="button" id="selectAllHosts" title="Include every host matching the benchmark">Select all</button>
+    <button type="button" id="clearHosts" title="Exclude every host from the combined findings view">Clear</button>
+   </div>
+  </div>
+  <input id="hostsearch" class="hostsearch" type="search" placeholder="Filter hostname or IP…" aria-label="Search host list without changing included hosts">
+  <div class="hostlist" id="hostlist"></div>
+  <div class="scope-footer"><span id="hostcount"></span> displayed · Inclusion checkboxes affect the portfolio; hostnames open individual views.</div>
+ </aside>
+ <main class="work-area">
+ <div class="mode-tabs" role="tablist" aria-label="Report view">
+  <button class="mode-tab active" id="modeCurrent" type="button" role="tab" aria-selected="true">Current findings</button>
+  <button class="mode-tab" id="modeHistory" type="button" role="tab" aria-selected="false">History &amp; changes</button>
+ </div>
+ <div class="detailhead"><div class="eyebrow" id="selectionLabel">Selected host</div>
+  <div class="titleline"><h2 class="hosttitle" id="hosttitle"></h2><span class="chip" id="totalopen"></span></div>
+  <div class="muted" id="hostmeta"></div>
+ </div>
+ <div class="overview" id="overview"></div>
+ <section class="work-banner" aria-label="Manual remediation progress">
  <div class="work-title"><span class="work-kicker">MANUAL WORK TRACKER · REQUIRES RESCAN TO VERIFY</span>
  <strong>Remediation progress</strong><span class="muted" id="workScope">All hosts and benchmarks</span></div>
  <div class="work-layout">
   <div><div class="work-totals"><strong id="workValue">0 / 0 marked done</strong><span class="muted" id="workPercent">0%</span></div>
    <div class="work-track"><div class="work-fill" id="workFill"></div></div>
-   <div class="work-foot">Pending reboot counts as done, but remains separately highlighted. Checkboxes record manual work, not compliance.</div>
+   
   </div>
   <div class="work-metrics">
    <div><span class="work-dot done"></span><strong id="workCompleted">0</strong><small>Done, no reboot</small></div>
@@ -652,26 +675,9 @@ tr.flat-cat3:not(.work-done):not(.work-reboot):not(.work-partial)>td:first-child
   </div>
  </div>
 </section>
-<div class="workspace">
-<section class="panel" aria-label="Hosts">
- <div class="panelhead"><h2>Hosts</h2><span class="muted" id="hostcount"></span></div>
- <input class="hostsearch" id="hostsearch" type="search" placeholder="Filter hostname or IP" aria-label="Filter hosts">
- <div class="listhead"><span>Host</span><span>CAT1</span><span>CAT2</span><span>CAT3</span></div>
- <div class="hostlist" id="hostlist"></div>
-</section>
-<section class="panel" aria-label="Findings for selected host">
- <div class="detailhead"><div class="eyebrow" id="selectionLabel">Selected host</div>
-  <div class="titleline"><h2 class="hosttitle" id="hosttitle"></h2><span class="chip" id="totalopen"></span></div>
-  <div class="muted" id="hostmeta"></div>
- </div>
- <div class="mode-tabs" role="tablist" aria-label="Report view">
-  <button class="mode-tab active" id="modeCurrent" type="button" role="tab" aria-selected="true">Current findings</button>
-  <button class="mode-tab" id="modeHistory" type="button" role="tab" aria-selected="false">History &amp; changes</button>
- </div>
  <div id="currentView">
  <nav class="tabs" id="benchtabs" aria-label="STIG benchmarks"></nav>
- <div class="toolbar"><strong>Open findings <span class="work-note">· Manual remediation tracking</span></strong><span class="muted" id="showing"></span></div>
- <div class="aggregate-help muted" id="aggregateHelp" hidden>Each row represents a unique V-ID within its benchmark. Hover or click an asset count to see exactly which hosts have it open.</div>
+  <div class="aggregate-help muted" id="aggregateHelp" hidden>A finding appears if it is Open on any selected host (OR). Done and Reboot Pending are manual work flags, not scan results.</div>
  <div class="filters"><input class="rulefilter" type="search" id="rulefilter" placeholder="Search V-ID, hostname, IP or description" aria-label="Search findings"><div class="catfilters" id="catfilters"></div>
   <select id="workFilter" class="work-filter" aria-label="Filter remediation status">
    <option value="all">All work statuses</option><option value="todo">Still to do</option>
@@ -680,8 +686,9 @@ tr.flat-cat3:not(.work-done):not(.work-reboot):not(.work-partial)>td:first-child
   </select></div>
  <div class="sort-toolbar" aria-label="Sorting and severity grouping">
   <label class="group-toggle" for="groupByCat"><input id="groupByCat" type="checkbox" checked> Group by CAT</label>
-  <span class="sort-help" id="sortHelp">CAT1, CAT2, CAT3 stay separate; sort within each category.</span>
+  <span class="sort-help sr-only" id="sortHelp">CAT1, CAT2, CAT3 stay separate; sort within each category.</span>
   <span class="sort-status" id="sortStatus" role="status" aria-live="polite">V-ID: lowest first · Within CAT</span>
+  <span class="muted results-count" id="showing"></span>
  </div>
  <div class="bulk-toolbar"><label class="select-visible"><input type="checkbox" id="selectVisible"> Select visible</label>
   <span id="selectedRowsCount" class="bulk-count">0 rows selected</span>
@@ -731,11 +738,12 @@ tr.flat-cat3:not(.work-done):not(.work-reboot):not(.work-partial)>td:first-child
   </table></div>
   <div class="history-note" id="historyNote"></div>
  </div>
-</section>
-</div>
-<div class="auditbar"><span id="selectionpolicy"></span><button type="button" class="auditbutton" id="audittoggle" aria-expanded="false">View selected / excluded CKLs</button></div>
+ <div class="auditbar"><span id="generated" class="muted"></span>
+<span class="auditmeta" id="selectionpolicy"></span><button type="button" class="auditbutton" id="audittoggle" aria-expanded="false">View selected / excluded CKLs</button></div>
 <section class="auditpanel" id="auditpanel" hidden><h3>Selected checklist files</h3><ul id="selectedfiles"></ul><h3>Excluded duplicates</h3><ul id="excludedfiles"></ul><h3>Warnings</h3><ul id="warnings"></ul></section>
 <footer><strong>Manual work statuses do not change the CKL or verify STIG compliance.</strong> Export progress JSON before regenerating a report, then import the JSON into the new report. Source CKLs are never modified. No external requests or libraries.</footer>
+ </main>
+</div>
 </div>
 <aside id="assetPopover" class="asset-popover" role="dialog" aria-label="Affected assets" hidden>
  <div class="pop-header"><div><div class="pop-kicker" id="popKicker">STIG ID</div><div class="pop-title" id="popTitle">Affected assets</div></div>
