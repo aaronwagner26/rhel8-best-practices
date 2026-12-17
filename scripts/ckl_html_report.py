@@ -781,7 +781,7 @@ function renderHosts(){
  allButton.appendChild(allName);
  cats.forEach(function(cat){allButton.appendChild(node('span','num '+cat.toLowerCase(),totals[cat]));});
  allButton.addEventListener('click',function(){
-  selected=-1;benchmark='all';severity='all';byid('rulefilter').value='';
+  clearWorkSelection();selected=-1;benchmark='all';severity='all';byid('rulefilter').value='';
   renderHosts();renderDetails();
  });
  out.appendChild(allButton);
@@ -799,7 +799,7 @@ function renderHosts(){
   b.appendChild(part);
   cats.forEach(function(cat){b.appendChild(node('span','num '+cat.toLowerCase(),t[cat]));});
   b.addEventListener('click',function(){
-   selected=i;benchmark='all';severity='all';byid('rulefilter').value='';
+   clearWorkSelection();selected=i;benchmark='all';severity='all';byid('rulefilter').value='';
    renderHosts();renderDetails();
   });
   out.appendChild(b);
@@ -817,7 +817,7 @@ function renderTabs(host){
  options.forEach(function(b){
   var button=node('button','tab'+(b.key===benchmark?' active':''),b.short+'  '+b.findings.length);
   button.type='button';button.setAttribute('aria-pressed',b.key===benchmark?'true':'false');
-  button.addEventListener('click',function(){benchmark=b.key;renderDetails();});
+  button.addEventListener('click',function(){clearWorkSelection();benchmark=b.key;renderDetails();});
   nav.appendChild(button);
  });
 }
@@ -826,7 +826,7 @@ function renderCats(){
  [{key:'all',text:'All'},{key:'CAT1',text:'CAT1'},{key:'CAT2',text:'CAT2'},{key:'CAT3',text:'CAT3'}].forEach(function(x){
    var btn=node('button',x.key===severity?'active':'',x.text);
    btn.type='button';btn.setAttribute('aria-pressed',x.key===severity?'true':'false');
-   btn.addEventListener('click',function(){severity=x.key;renderDetails();});
+   btn.addEventListener('click',function(){clearWorkSelection();severity=x.key;renderDetails();});
    bar.appendChild(btn);
  });
 }
@@ -1427,14 +1427,80 @@ byid('globalBenchmark').addEventListener('change',function(){
   matchingBenchmarks(hosts[selected]).length>0;
  if(!keepHost)selected=-1;
  benchmark='all';severity='all';historyBenchmarkKey=null;lastHistoryHost=-1;
- byid('rulefilter').value='';
- renderOverview();renderHosts();renderDetails();
+ clearWorkSelection();byid('rulefilter').value='';
+ renderOverview();renderWorkSummary();renderHosts();renderDetails();
 });
 byid('hostsearch').addEventListener('input',function(){
  renderHosts();
  if(reportMode==='history')updateHistoryNavigation();
 });
-byid('rulefilter').addEventListener('input',function(){if(hosts.length)renderTable();});
+byid('rulefilter').addEventListener('input',function(){
+ clearWorkSelection();if(hosts.length)renderTable();
+});
+// Work filters and batch changes apply only to visible findings rows.
+byid('workFilter').addEventListener('change',function(){
+ workFilter=this.value;clearWorkSelection();if(hosts.length)renderTable();
+});
+byid('selectVisible').addEventListener('change',function(){
+ visibleWorkRows.forEach(function(targets,key){
+  if(byid('selectVisible').checked)selectedWorkRows.add(key);
+  else selectedWorkRows.delete(key);
+ });
+ if(hosts.length)renderTable();
+});
+function batchWorkUpdate(action){
+ var affected=new Map();
+ visibleWorkRows.forEach(function(targets,key){
+  if(!selectedWorkRows.has(key))return;
+  targets.forEach(function(t){affected.set(workKey(t.host,t.bench,t.id),t);});
+ });
+ if(!affected.size)return;
+ affected.forEach(function(t){
+  var old=workState(t.host,t.bench,t.id);
+  if(action==='done')setWorkState(t.host,t.bench,t.id,true,old.reboot);
+  if(action==='reboot')setWorkState(t.host,t.bench,t.id,true,true);
+  if(action==='reboot-complete')setWorkState(t.host,t.bench,t.id,old.done,false);
+  if(action==='clear')setWorkState(t.host,t.bench,t.id,false,false);
+ });
+ clearWorkSelection();updateAfterWork();
+}
+byid('batchDone').addEventListener('click',function(){batchWorkUpdate('done');});
+byid('batchReboot').addEventListener('click',function(){batchWorkUpdate('reboot');});
+byid('batchRebootComplete').addEventListener('click',function(){batchWorkUpdate('reboot-complete');});
+byid('batchClear').addEventListener('click',function(){batchWorkUpdate('clear');});
+byid('exportWork').addEventListener('click',function(){
+ var exportData={
+  format:'ckl-remediation-progress-v1',
+  exportedAt:new Date().toISOString(),
+  note:'Manual work statuses only. These do not modify CKLs or prove STIG compliance.',
+  states:workProgress
+ };
+ var blob=new Blob([JSON.stringify(exportData,null,2)+'\n'],{type:'application/json'});
+ var url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download='ckl-remediation-progress.json';
+ document.body.appendChild(link);link.click();link.remove();
+ setTimeout(function(){URL.revokeObjectURL(url);},1200);
+ byid('workSaveStatus').textContent='Exported progress JSON · keep it to restore after future scans';
+});
+byid('importWork').addEventListener('click',function(){byid('workImportFile').click();});
+byid('workImportFile').addEventListener('change',async function(){
+ var file=this.files&&this.files[0];
+ if(!file)return;
+ try{
+  if(file.size>10000000)throw Error('File is larger than 10 MB.');
+  var data=JSON.parse(await file.text());
+  if(data.format!=='ckl-remediation-progress-v1')throw Error('Not a compatible progress export.');
+  var cleaned=parseWorkStates(data.states);
+  workProgress=cleaned;
+  clearWorkSelection();
+  saveWork();renderWorkSummary();renderHosts();renderDetails();
+  byid('workSaveStatus').textContent='Imported '+Object.keys(cleaned).length+' manual work records';
+ }catch(e){
+  byid('workSaveStatus').textContent='Import failed: '+(e.message||'Invalid file');
+ }
+ this.value='';
+});
+
 byid('audittoggle').addEventListener('click',function(){
  var panel=byid('auditpanel');panel.hidden=!panel.hidden;
  this.setAttribute('aria-expanded',panel.hidden?'false':'true');
@@ -1476,7 +1542,7 @@ document.addEventListener('keydown',function(e){
 });
 window.addEventListener('resize',positionAssetPopup);
 window.addEventListener('scroll',positionAssetPopup,true);
-renderGlobalBenchmarkOptions();renderOverview();renderHosts();renderDetails();audit();
+renderGlobalBenchmarkOptions();renderOverview();renderWorkSummary();renderHosts();renderDetails();audit();
 })();
 </script></body></html>
 '''
