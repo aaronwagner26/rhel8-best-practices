@@ -757,6 +757,31 @@ tr.flat-cat3:not(.work-done):not(.work-reboot):not(.work-partial)>td:first-child
  .work-area th.benchcol,.work-area td.benchcol{display:table-cell}
  .work-area table td:not(.idcol):not(.assetcol):not(.donecol):not(.rebootcol):not(.benchcol):not(.selectcol):not(.severitycol):not(.catcol):not(.statuscol){min-width:245px}
 }
+
+/* Final density pass: keep context beside tabs; prioritize the findings table. */
+.work-area .mode-tabs{display:flex;align-items:center;flex-wrap:wrap;gap:16px;min-height:50px;padding:0 6px}
+.work-area .mode-tab{padding:13px 4px 11px}
+.work-area .detailhead{margin-left:auto;display:flex;flex-wrap:wrap;align-items:baseline;gap:7px;border:0;padding:0 0 2px;max-width:55%}
+.work-area .detailhead .eyebrow{font-size:9px}
+.work-area .detailhead .hosttitle{font-size:13px}
+.work-area .detailhead .chip{font-size:10px}
+.work-area .detailhead .muted{font-size:10px}
+.work-area .overview{padding:1px 0 4px}
+.work-area .stat{padding:7px 9px}
+.work-area .statvalue{font-size:18px}
+.work-area .work-banner{padding:8px 9px 10px}
+.work-area .work-title{margin-bottom:5px}
+.work-area .work-title strong{font-size:13px}
+.work-area .work-metrics strong{font-size:15px}
+.work-area .aggregate-help{padding:4px 9px 2px}
+.work-area .filters{padding:7px 8px 6px}
+.work-area .sort-toolbar{padding:5px 10px}
+.work-area .bulk-toolbar{padding:5px 10px}
+.work-area table th,.work-area table td{padding-top:8px;padding-bottom:8px}
+.work-area .group td{padding-top:5px;padding-bottom:5px}
+@media(max-width:950px){
+ .work-area .detailhead{margin-left:0;max-width:100%;flex-basis:100%;padding:4px 1px}
+}
 </style></head><body>
 <div class="shell">
 <header><div><h1>CKL findings &amp; history</h1></div>
@@ -787,10 +812,10 @@ tr.flat-cat3:not(.work-done):not(.work-reboot):not(.work-partial)>td:first-child
  <div class="mode-tabs" role="tablist" aria-label="Report view">
   <button class="mode-tab active" id="modeCurrent" type="button" role="tab" aria-selected="true">Current findings</button>
   <button class="mode-tab" id="modeHistory" type="button" role="tab" aria-selected="false">History &amp; changes</button>
- </div>
- <div class="detailhead"><div class="eyebrow" id="selectionLabel">Selected host</div>
+  <div class="detailhead"><div class="eyebrow" id="selectionLabel">Selected host</div>
   <div class="titleline"><h2 class="hosttitle" id="hosttitle"></h2><span class="chip" id="totalopen"></span></div>
   <div class="muted" id="hostmeta"></div>
+ </div>
  </div>
  <div class="overview" id="overview"></div>
  <section class="work-banner" aria-label="Manual remediation progress">
