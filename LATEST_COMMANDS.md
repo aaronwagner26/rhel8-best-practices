@@ -1,5 +1,99 @@
 # Latest commands
 
+## Emergency recovery: fapolicyd blocks all commands (RHEL 8.10)
+
+**Symptom:** After restarting `fapolicyd`, commands fail with `Operation not permitted` even for root. This *may* be an application-execution denial caused by `fapolicyd`; first recover command execution, then identify the actual cause. A different error from a running `systemctl` can also come from systemd/D-Bus, SELinux, or filesystem mount options.
+
+**Safety:** This is an emergency, temporary recovery procedure on an administered machine. Preserve any existing root Bash session; use an out-of-band console for a production host. Stopping or masking `fapolicyd` disables its application allowlisting and must not become the permanent fix.
+
+### 1. Emergency stop using *only Bash builtins* (no external executables)
+
+Run this **inside an already-open root Bash shell** if `ps`, `grep`, `systemctl`, and other binaries will not start:
+
+```bash
+for f in /proc/[0-9]*/comm; do
+    IFS= read -r name < "$f" || continue
+    if [[ "$name" == "fapolicyd" ]]; then
+        pid=${f#/proc/}
+        pid=${pid%/comm}
+        printf 'Stopping fapolicyd PID %s\n' "$pid"
+        kill -TERM "$pid"
+    fi
+done
+```
+
+`read`, `printf`, `[[ ... ]]`, and `kill` here are Bash builtins; opening files under `/proc` uses shell redirection. If the process survives or starts again automatically, do not repeatedly kill processes—use the console recovery below.
+
+When external commands work again, check the service state:
+
+```bash
+systemctl is-active fapolicyd
+systemctl status fapolicyd --no-pager
+```
+
+Do **not** restart enforcement until the cause of the lockout is understood.
+
+### 2. If still locked out: temporarily mask the service for one boot
+
+Use the **VM/physical/iDRAC/iLO console** to initiate a controlled reboot (account for users and workloads). At GRUB, press `e` to edit the RHEL boot entry. Append the following **to the kernel command line** (usually the line beginning `linux` or `linuxefi`), then press `Ctrl+X`:
+
+```text
+systemd.mask=fapolicyd.service
+```
+
+This masks `fapolicyd.service` **for that boot only** through systemd. It does not disable SELinux and does not permanently change GRUB. The service will remain masked during that boot; repair the problem and reboot normally *without* the argument when ready to test enforcement with console access.
+
+### 3. After recovery: identify the cause (while execution works)
+
+```bash
+# Service and journal
+systemctl status fapolicyd --no-pager
+journalctl -u fapolicyd -b -n 100 --no-pager
+
+# fapolicyd denials and separate SELinux denials
+ausearch -m FANOTIFY -ts recent -i
+ausearch -m AVC,USER_AVC -ts recent -i
+
+# Configuration, trusted files, and rule order
+fapolicyd-cli --check-config
+fapolicyd-cli --check-trustdb
+fapolicyd-cli --check-path
+fapolicyd-cli --list
+```
+
+A missing `FANOTIFY` audit entry does not conclusively exclude a `fapolicyd` denial. Review `fapolicyd` rules, trust mismatches, recent direct RPM/manual file changes, and audit configuration before changing enforcement.
+
+If the problem started after an `/etc/fstab` edit, also examine the mount:
+
+```bash
+findmnt --verify --verbose
+findmnt --fstab --mountpoint /home -o TARGET,OPTIONS
+findmnt --mountpoint /home -o TARGET,OPTIONS
+```
+
+Replace `/home` with the affected mount point. `nodev` prevents interpreting device-special files as devices; **`noexec`**, not `nodev`, can block execution on a filesystem. Compare both persistent and active options.
+
+### 4. Trust database repair: only when diagnostics justify it
+
+For a stale trust database after packages/files were changed outside `dnf`, Red Hat documents refreshing the trust database while the daemon is running:
+
+```bash
+fapolicyd-cli --update
+```
+
+If the database itself is corrupted, Red Hat also documents this **last-resort** recovery sequence after confirming the daemon is stopped:
+
+```bash
+systemctl stop fapolicyd
+fapolicyd-cli --delete-db
+```
+
+Do **not** delete the entire `/var/lib/fapolicyd/` directory. Repair the trust/rule issue first, then restore and validate enforcement from a working console/root session. Avoid an unattended reboot while the cause remains unknown.
+
+**References:** [Red Hat: RHEL 8 fapolicyd troubleshooting](https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/8/html/security_hardening/assembly_blocking-and-allowing-applications-using-fapolicyd_security-hardening) · [systemd: temporary boot-time unit masking](https://www.freedesktop.org/software/systemd/man/251/systemd-debug-generator.html)
+
+---
+
 ## Check RHEL 8 VDI logins before reboot (graphical and SSH)
 
 Run these checks on the **RHEL 8 VDI being rebooted**, preferably as root, to identify other users logged in through the desktop or SSH.
