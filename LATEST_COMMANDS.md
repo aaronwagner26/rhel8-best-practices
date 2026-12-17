@@ -1,5 +1,45 @@
 # Latest commands
 
+## Check RHEL 8 VDI logins before reboot (graphical and SSH)
+
+Run these checks on the **RHEL 8 VDI being rebooted**, preferably as root, to identify other users logged in through the desktop or SSH.
+
+### Quick check
+
+```bash
+w
+loginctl list-sessions
+```
+
+- `w` lists traditional login/terminal sessions, usernames, source addresses, and idle times.
+- `loginctl list-sessions` lists sessions known to `systemd-logind`, including many graphical and SSH sessions. A disconnected graphical session may still appear.
+
+### Detailed session information
+
+```bash
+for id in $(loginctl list-sessions --no-legend | awk '{print $1}'); do
+    echo "========== SESSION $id =========="
+    loginctl show-session "$id" \
+        -p Name -p Type -p Remote -p RemoteHost \
+        -p Service -p State -p Class --no-pager
+    echo
+done
+```
+
+Useful fields: `Name` = username; `Type=x11`/`wayland` = graphical session; `Remote=yes` and `RemoteHost` = remote origin when known; `Service=sshd` = SSH session. `State=active` or `online` indicates a session is present, **not necessarily that someone is currently at the keyboard**.
+
+### Check established SSH connections
+
+```bash
+ss -tnp state established '( sport = :22 )'
+```
+
+This checks established connections to local TCP port 22, including your own SSH connection. If SSH listens on another port, substitute it. Use root privileges to show all available process details.
+
+**Before rebooting:** Confirm every session is yours or authorized to be interrupted; check for disconnected graphical sessions and the VDI broker (such as Horizon/Citrix) where applicable. These commands cannot guarantee there are no active remote tasks, tmux/screen sessions, or broker-disconnected users. If unsure, coordinate the reboot before disrupting shared work.
+
+---
+
 ## CKL findings: current view, historical comparison, terminal and YAML
 
 Use from the directory containing your `.ckl` files. **Current totals count only Open findings**, while historical comparisons retain all available statuses. Requires Python 3 standard library only (no third-party packages, browser on the server, or web server).
