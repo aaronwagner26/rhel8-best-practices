@@ -623,7 +623,7 @@ tr.flat-cat3:not(.work-done):not(.work-reboot):not(.work-partial)>td:first-child
 .shell{max-width:none;margin:0;padding:0}
 .shell>header{min-height:60px;padding:11px 22px;border-bottom:1px solid var(--line);background:var(--white);align-items:center}
 .shell>header h1{font-size:23px;letter-spacing:-.025em;line-height:1.2;margin:0}
-.app-layout{display:grid;grid-template-columns:minmax(275px,315px) minmax(0,1fr);min-height:calc(100vh - 60px)}
+.app-layout{display:grid;grid-template-columns:minmax(275px,340px) minmax(0,1fr);min-height:calc(100vh - 60px)}
 .scope-sidebar{min-width:0;border-right:1px solid var(--line);background:var(--white);padding:18px 13px 20px;position:sticky;top:0;align-self:start;max-height:calc(100vh - 60px);overflow-y:auto;scrollbar-width:thin}
 .scope-title{font-size:18px;letter-spacing:-.025em;margin:0 7px 16px}
 .scope-field{margin:0 6px 16px}
