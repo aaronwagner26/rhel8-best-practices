@@ -596,6 +596,28 @@ tr.work-partial>td:first-child{box-shadow:inset 4px 0 #93bd91}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 @media(max-width:1350px){.work-layout{grid-template-columns:1fr 1fr}.work-actions{grid-column:1/-1;max-width:none;justify-content:flex-start}.work-save-status{width:auto;text-align:left}}
 @media(max-width:750px){.work-banner{padding:14px}.work-layout{grid-template-columns:1fr}.work-actions{grid-column:auto}.bulk-actions{margin-left:0}th,td{padding-inline:10px}.donecol{min-width:100px}.rebootcol{min-width:110px}}
+
+/* Sortable findings: categorical grouping or a globally sorted severity-labeled table. */
+.sort-toolbar{padding:10px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--soft)}
+.sort-toolbar .group-toggle{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:780;white-space:nowrap;cursor:pointer}
+.group-toggle input{accent-color:var(--accent);width:16px;height:16px;cursor:pointer}
+.sort-help{flex:1;min-width:190px;color:var(--muted);font-size:11px}
+.sort-status{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:6px;background:var(--white);padding:5px 9px;color:var(--accent);font-size:10.5px;font-weight:740;white-space:nowrap}
+table thead th.sortable-th{padding:0!important}
+.sort-head{display:inline-flex;justify-content:space-between;align-items:center;gap:8px;width:100%;height:100%;padding:11px 13px 11px 17px;background:transparent;border:0;text-align:left;color:inherit;text-transform:uppercase;letter-spacing:inherit;font-size:inherit;font-weight:inherit;cursor:pointer;white-space:nowrap}
+.sort-head:hover{color:var(--accent);background:var(--accentbg)}
+.sort-head:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+.sort-arrow{display:inline-block;min-width:13px;text-align:right;font-weight:900;font-size:15px;line-height:1;color:var(--muted)}
+th[aria-sort="ascending"] .sort-arrow,th[aria-sort="descending"] .sort-arrow{color:var(--accent)}
+th.severitycol,td.severitycol{min-width:69px;width:69px;padding-inline:10px;white-space:nowrap;text-align:center!important}
+.sev-tag{display:inline-flex;align-items:center;justify-content:center;border-radius:5px;padding:4px 7px;font-size:10px;font-weight:850;line-height:1.2;white-space:nowrap}
+.sev-tag.cat1{color:var(--c1);background:var(--c1bg)}
+.sev-tag.cat2{color:var(--c2);background:var(--c2bg)}
+.sev-tag.cat3{color:var(--c3);background:var(--c3bg)}
+tr.flat-cat1:not(.work-done):not(.work-reboot):not(.work-partial)>td:first-child{box-shadow:inset 3px 0 var(--c1)}
+tr.flat-cat2:not(.work-done):not(.work-reboot):not(.work-partial)>td:first-child{box-shadow:inset 3px 0 var(--c2)}
+tr.flat-cat3:not(.work-done):not(.work-reboot):not(.work-partial)>td:first-child{box-shadow:inset 3px 0 var(--c3)}
+@media(max-width:1000px){.sort-toolbar{padding-inline:12px}.sort-head{padding-inline:10px}}
 </style></head><body>
 <div class="shell">
 <header><div><div class="overline">Security compliance / Checklist review</div>
@@ -656,6 +678,11 @@ tr.work-partial>td:first-child{box-shadow:inset 4px 0 #93bd91}
    <option value="partial">Partially done</option><option value="done">Done (no reboot)</option>
    <option value="reboot">Reboot pending</option>
   </select></div>
+ <div class="sort-toolbar" aria-label="Sorting and severity grouping">
+  <label class="group-toggle" for="groupByCat"><input id="groupByCat" type="checkbox" checked> Group by CAT</label>
+  <span class="sort-help" id="sortHelp">CAT1, CAT2, CAT3 stay separate; sort within each category.</span>
+  <span class="sort-status" id="sortStatus" role="status" aria-live="polite">V-ID: lowest first · Within CAT</span>
+ </div>
  <div class="bulk-toolbar"><label class="select-visible"><input type="checkbox" id="selectVisible"> Select visible</label>
   <span id="selectedRowsCount" class="bulk-count">0 rows selected</span>
   <div class="bulk-actions"><button type="button" id="batchDone" disabled>Mark done</button>
@@ -663,9 +690,16 @@ tr.work-partial>td:first-child{box-shadow:inset 4px 0 #93bd91}
    <button type="button" id="batchRebootComplete" disabled>Reboot complete</button>
    <button type="button" id="batchClear" disabled>Clear status</button></div>
  </div>
- <div class="tablescroll"><table aria-label="Selected host open findings"><thead><tr><th class="selectcol"><span class="sr-only">Batch selection</span></th><th class="idcol">STIG ID</th><th>Rule description</th>
- <th class="assetcol" id="assetsHead" hidden>Affected assets</th><th class="donecol">Done</th>
- <th class="rebootcol">Reboot pending</th><th class="benchcol">Benchmark</th></tr></thead><tbody id="findingrows"></tbody></table></div>
+ <div class="tablescroll"><table aria-label="Sortable open STIG findings"><thead><tr>
+ <th class="selectcol"><span class="sr-only">Batch selection</span></th>
+ <th class="idcol sortable-th" id="stigSortHead" aria-sort="ascending"><button type="button" class="sort-head" id="sortById" title="Sort STIG V-ID numerically, click to reverse">STIG ID <span class="sort-arrow" id="idSortArrow">↑</span></button></th>
+ <th class="severitycol" id="severityHead" hidden>CAT</th>
+ <th>Rule description</th>
+ <th class="assetcol sortable-th" id="assetsHead" hidden aria-sort="none"><button type="button" class="sort-head" id="sortByAssets" title="Sort by number of unique affected hosts">Affected assets <span class="sort-arrow" id="assetsSortArrow">↕</span></button></th>
+ <th class="donecol">Done</th>
+ <th class="rebootcol">Reboot pending</th>
+ <th class="benchcol">Benchmark</th>
+ </tr></thead><tbody id="findingrows"></tbody></table></div>
  <div class="detailfoot" id="detailfoot"></div>
  </div>
  <div id="historyView" hidden>
@@ -716,6 +750,7 @@ tr.work-partial>td:first-child{box-shadow:inset 4px 0 #93bd91}
 var data=JSON.parse(document.getElementById('report-data').textContent);
 var hosts=data.hosts, cats=['CAT1','CAT2','CAT3'];
 var selected=0, benchmark='all', severity='all', globalBenchmark='all';
+var sortKey='id',sortDirection='asc',groupByCat=true;
 var reportMode='current', historyBenchmarkKey=null, previousIndex=0, nextIndex=0, changeFilter='all', lastHistoryHost=-1;
 function byid(id){return document.getElementById(id);}
 function node(tag,cls,value){var n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=String(value);return n;}
