@@ -752,6 +752,11 @@ tr.flat-cat3:not(.work-done):not(.work-reboot):not(.work-partial)>td:first-child
  .work-area .stat:nth-child(3n){border-right:0}
  .work-area .stat:nth-child(-n+3){border-bottom:1px solid var(--line)}
 }
+/* Keep all findings columns available on narrow screens with horizontal scroll. */
+@media(max-width:730px){
+ .work-area th.benchcol,.work-area td.benchcol{display:table-cell}
+ .work-area table td:not(.idcol):not(.assetcol):not(.donecol):not(.rebootcol):not(.benchcol):not(.selectcol):not(.severitycol):not(.catcol):not(.statuscol){min-width:245px}
+}
 </style></head><body>
 <div class="shell">
 <header><div><h1>CKL findings &amp; history</h1></div>
