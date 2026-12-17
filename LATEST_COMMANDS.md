@@ -93,6 +93,17 @@ The filter matches each checklist's benchmark identity (normally its CKL STIG ID
 
 The History tab compares CKL snapshots **per individual host and benchmark**. Selecting a benchmark at the top **also filters History**, and the selection stays active when you move to another host. You can also choose the benchmark directly in History; this automatically synchronizes the top-level benchmark filter and left-hand host list. The report does not merge unrelated hosts into one historical timeline.
 
+### Sort open findings by V-ID or affected assets
+
+On the **Current findings** tab, click the table headers to sort. Sorting affects **only the browser view**; it doesn't alter source CKLs, YAML, assessment statuses, or saved remediation work.
+
+- **STIG ID:** Click once for numeric ascending (`V-9`, `V-100`, `V-1000`) and again for descending. This is numeric, not alphabetical sorting.
+- **Affected assets:** In **All hosts**, click the header to sort unique affected-host counts **highest first**; click again for **lowest first**. The assets column is hidden on individual-host views. If the selected sort is affected assets, individual-host views temporarily sort numerically by V-ID; returning to All hosts restores the asset sort.
+- **Group by CAT (enabled by default):** CAT1, CAT2, and CAT3 remain separate full-width sections. The selected sort is applied *within each* severity section.
+- **Group by CAT (disabled):** The severity dividers disappear and all findings are sorted together. Every finding row displays a color-coded CAT badge and a severity stripe (unless remediation highlighting takes precedence).
+- **Combined filters:** Benchmark, CAT filter, search, and manual work status filters still apply before sorting. Batch selection keys remain tied to the host/benchmark/V-ID rather than the row position, so reordering the table does not change which findings are selected.
+
+Sorting and the Group by CAT toggle currently reset to their default state when a new HTML report is generated; they are independent of the portable remediation progress JSON.
 ### Manual remediation work tracker (before rescanning)
 
 The HTML report includes a **manual work tracker** in the Current findings view. These statuses are separate from CKL assessment results and do **not** mark a STIG as verified compliant:
