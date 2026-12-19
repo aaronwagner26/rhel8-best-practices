@@ -21,7 +21,7 @@ sudo firewall-cmd --get-default-zone; sudo firewall-cmd --get-active-zones; sudo
 **Simple one-line fix** for a RHEL 8 server with *one active zone*, the active zone is the default, the desired rules are **already permanent**, the `drop` zone is not already customized in `/etc/firewalld/zones/drop.xml`, and there are **no explicit interface or source zone bindings to migrate**:
 
 ```bash
-sudo bash -c 'set -e; z=$(firewall-cmd --get-default-zone); [ "$z" != drop ] && [ ! -e /etc/firewalld/zones/drop.xml ]; cp "$(firewall-cmd --permanent --path-zone="$z")" /etc/firewalld/zones/drop.xml; sed -i -E "s@<zone[^>]*>@<zone target=\"DROP\">@" /etc/firewalld/zones/drop.xml; firewall-cmd --check-config; firewall-cmd --reload; firewall-cmd --set-default-zone=drop'
+sudo bash -c 'set -e; z=$(firewall-cmd --get-default-zone); [ "$z" != drop ] && [ ! -e /etc/firewalld/zones/drop.xml ] || exit 1; cp "$(firewall-cmd --permanent --path-zone="$z")" /etc/firewalld/zones/drop.xml; sed -i -E "s@<zone[^>]*>@<zone target=\"DROP\">@" /etc/firewalld/zones/drop.xml; firewall-cmd --check-config; firewall-cmd --reload; firewall-cmd --set-default-zone=drop'
 ```
 
 **What it does:** Copies the current **permanent** zone XML (services, ports, rich rules including rule family/source matches, and other zone-level settings) into the actual `drop` zone, sets its target to `DROP`, checks the configuration, reloads it, and makes `drop` the default. It refuses to overwrite an existing custom `/etc/firewalld/zones/drop.xml`.
