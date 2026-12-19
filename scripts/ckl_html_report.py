@@ -2,6 +2,7 @@
 """Offline CKL findings report: colored terminal summary, YAML, and HTML history.
 
 Requires Python 3 standard library only. Reads *.ckl from --input-dir (default .).
+Use --files file1.ckl file2.ckl to include only specified checklist files.
 Keeps only the newest CKL per host + benchmark (by STIG V/R; mtime on ties).
 Saves both HTML and YAML to the current directory and UID home/ckl-reports.
 Reports are owned by UID/GID 1000 when run as root.
@@ -143,9 +144,11 @@ def checklist_entries(istig):
     return list(entries.values())
 
 
-def load_checklists(folder):
+def load_checklists(folder, files=None):
     records, warnings = [], []
-    paths = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.casefold() == ".ckl")
+    paths = (files if files is not None else
+             sorted(p for p in folder.iterdir()
+                    if p.is_file() and p.suffix.casefold() == ".ckl"))
     for file in paths:
         try:
             tree = ET.parse(file)
@@ -1921,6 +1924,8 @@ def print_console(hosts, skipped, warnings, total_files, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--input-dir', type=Path, default=Path('.'), help='Directory holding CKLs (default: current directory)')
+    parser.add_argument('--files', nargs='+', type=Path, metavar='CKL',
+                        help='Read only these .ckl files (relative to --input-dir, or absolute paths). Default: all .ckl files in --input-dir')
     parser.add_argument('--output-dir', type=Path, help='Additional HTML and YAML destination besides current directory (default: UID home/ckl-reports)')
     parser.add_argument('--uid', type=int, default=1000, help='Report owner UID when running as root (default: 1000)')
     parser.add_argument('--gid', type=int, default=1000, help='Report group GID when running as root (default: 1000)')
@@ -1934,7 +1939,21 @@ def main():
         parser.error('UID and GID must be non-negative')
     if not args.input_dir.is_dir():
         parser.error(f'Input directory does not exist: {args.input_dir}')
-    records, warnings, total_files = load_checklists(args.input_dir)
+    selected_files = None
+    if args.files:
+        selected_files = []
+        seen = set()
+        for requested in args.files:
+            file = requested if requested.is_absolute() else args.input_dir / requested
+            if file.suffix.casefold() != '.ckl':
+                parser.error(f'Only .ckl files are supported: {requested}')
+            if not file.is_file():
+                parser.error(f'CKL file does not exist or is not a regular file: {file}')
+            resolved = file.resolve()
+            if resolved not in seen:
+                selected_files.append(resolved)
+                seen.add(resolved)
+    records, warnings, total_files = load_checklists(args.input_dir, selected_files)
     if not total_files:
         parser.error(f'No .ckl files found in {args.input_dir}')
     selected, skipped, notes = select_newest(records, args.prefer_mtime)
