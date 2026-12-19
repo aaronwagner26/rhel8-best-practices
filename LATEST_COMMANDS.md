@@ -162,6 +162,24 @@ Or use the original Bash entrypoint, which now calls the same enhanced report ge
 bash /path/to/rhel8-best-practices/scripts/ckl_open_findings_summary.sh
 ```
 
+### Scan only selected CKL files
+
+By default, the script reads **every `.ckl` file** directly inside the current working directory (or `--input-dir`). To restrict **all** terminal, HTML, YAML, and history calculations to specific input checklists, pass `--files` followed by one or more filenames:
+
+```bash
+# Only these two checklists in your current working directory
+python3 /path/to/rhel8-best-practices/scripts/ckl_html_report.py --files server01.ckl server02.ckl
+
+# Only these checklists relative to a chosen source directory
+python3 /path/to/rhel8-best-practices/scripts/ckl_html_report.py --input-dir /root/ckls --files server01.ckl server02.ckl
+
+# Absolute paths are also supported
+python3 /path/to/rhel8-best-practices/scripts/ckl_html_report.py --files /root/ckls/server01.ckl /root/ckls/server02.ckl
+```
+
+Notes: The `--files` values are explicit file paths (not a list-file or a comma-separated string). Bash can expand filename patterns, e.g. `--files server01_*.ckl`, before calling Python. Missing files and non-`.ckl` paths fail with an error rather than silently scanning the whole directory. Duplicate paths are included only once. When `--files` is provided, **other CKLs in the directory are excluded entirely**, including from historical comparisons. To compare two revisions of one host, name both files.
+
+Without `--files`, all existing behavior is unchanged. The Bash wrapper `ckl_open_findings_summary.sh` passes arguments through, so `bash /path/to/rhel8-best-practices/scripts/ckl_open_findings_summary.sh --files server01.ckl server02.ckl` works as well.
 ### Reports
 
 - **Terminal:** one row per host/IP with aggregate CAT1/CAT2/CAT3 counts and number of selected STIG benchmarks.
