@@ -330,3 +330,25 @@ done
 ```
 
 Uses standard GNU `tar` options available on RHEL 8.
+
+
+---
+
+## Excel: reciprocal Also Satisfies STIG links
+
+In the [STIG fix workbook](docs/RHEL8_STIG_Fix_Commands.xlsx), keep **one row per STIG**:
+
+- **A:** STIG ID (example: \`V-230251\`).
+- **E, Also Satisfies (Enter):** Type another ID or comma-separated IDs manually (example: \`V-272482\`).
+- **F, Also Satisfies (Auto):** Formula shows the manually entered IDs plus any other rows that point back to this STIG.
+- **G:** Reboot (Yes/No).
+
+The following Excel 365 / Excel 2021+ formula goes in **F2** and is filled down the F column:
+
+\`\`\`excel
+=TEXTJOIN(", ",TRUE,E2,FILTER($A$2:$A$500,($A$2:$A$500<>A2)*ISNUMBER(SEARCH(","&SUBSTITUTE(A2,"V-","")&",",","&SUBSTITUTE(SUBSTITUTE($E$2:$E$500,"V-","")," ","")&",")),""))
+\`\`\`
+
+**Example only, not a verified shared remediation:** Entering \`V-272482\` in E3 for STIG \`V-230251\` makes F3 show \`V-272482\`, and the F cell on the \`V-272482\` row show \`V-230251\`. Multiple entries can be comma-separated. Both \`272482\` and \`V-272482\` match. For consistency, enter the full \`V-\` prefix.
+
+**Important:** You cannot have an Excel cell be both manually editable and contain an automatic formula. A true write-back into the original E column would require a macro/VBA script. This two-column method does not need macros. A shared fix should only be recorded after verifying that it really satisfies **each** STIG requirement; related controls do not automatically share an identical fix.
